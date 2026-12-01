@@ -121,6 +121,7 @@ class _RoutePlanScreenState extends State<RoutePlanScreen> {
   }
 
   Future<void> _reorder(List<NavDestination> stops, int oldIndex, int newIndex) async {
+    if (newIndex > oldIndex) newIndex -= 1;
     if (newIndex == oldIndex) return;
     final service = context.read<ScooterService>();
     if (service.routePlanStep > 0 || service.vehicle.navigationActive == true) {
@@ -243,7 +244,9 @@ class _RoutePlanScreenState extends State<RoutePlanScreen> {
             padding: wideContentPadding(context, base: const EdgeInsets.fromLTRB(8, 8, 8, 8)),
             buildDefaultDragHandles: false,
             itemCount: stops.length,
-            onReorderItem: (oldIndex, newIndex) => _reorder(stops, oldIndex, newIndex),
+            // Flutter 3.41.9 (pinned in pubspec/CI) does not have onReorderItem yet.
+            // ignore: deprecated_member_use
+            onReorder: (oldIndex, newIndex) => _reorder(stops, oldIndex, newIndex),
             itemBuilder: (context, index) {
               final stop = stops[index];
               final label = stop.name?.isNotEmpty == true ? stop.name! : _formatCoordinates(stop);
