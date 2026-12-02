@@ -44,12 +44,6 @@ class ActivityStore {
     LatLng? location,
     Future<EventReadings?>? readings,
     LoggedDestination? destination,
-
-    /// Drops this event as a copy of the same action logged by another
-    /// producer: an entry of the same kind for the same scooter from a
-    /// different source within this window, or from the same source within
-    /// [sameSourceDuplicateWindow].
-    Duration? skipIfLoggedWithin,
   }) async {
     // Fixed now, so readings that take a moment don't shift the event.
     final at = timestamp ?? DateTime.now();
@@ -71,11 +65,6 @@ class ActivityStore {
       final read = await pendingReadings;
       // inferring optional parameters
       List<String> logs = await prefs.getStringList(_eventLogsKey) ?? [];
-      if (skipIfLoggedWithin != null &&
-          _loggedRecently(logs, eventType, scooterId,
-              source ?? EventSource.unknown, at, skipIfLoggedWithin)) {
-        return;
-      }
       LogEntry entry = LogEntry(
         timestamp: at,
         eventType: eventType,
@@ -95,48 +84,6 @@ class ActivityStore {
       logs.add(entry.toJsonString());
       await prefs.setStringList(_eventLogsKey, logs);
     });
-  }
-
-  /// How close an entry from the same source must be to count as the same
-  /// action: one state change seen by two isolates is logged moments apart,
-  /// while real repeats (seat opened, closed, opened again) take longer.
-  static const sameSourceDuplicateWindow = Duration(seconds: 3);
-
-  /// Whether the same action for the same scooter is already among the latest
-  /// entries. Entries from another source (the app, maybe in another isolate)
-  /// match within [window]; earlier entries from the same source only within
-  /// [sameSourceDuplicateWindow], so genuine repeats are kept. A lock or
-  /// unlock never matches across an opposite one in between: app unlock, app
-  /// lock, then a keycard unlock is a second ride, not a copy of the first.
-  static bool _loggedRecently(List<String> logs, EventType type,
-      String scooterId, EventSource source, DateTime at, Duration window) {
-    final opposite = switch (type) {
-      EventType.lock => EventType.unlock,
-      EventType.unlock => EventType.lock,
-      _ => null,
-    };
-    final recent = <LogEntry>[];
-    for (final raw in logs.reversed.take(20)) {
-      try {
-        final e = LogEntry.fromJsonString(raw);
-        if (e.scooterId == scooterId) recent.add(e);
-      } catch (_) {}
-    }
-    bool between(DateTime t, DateTime a, DateTime b) => a.isBefore(b)
-        ? t.isAfter(a) && t.isBefore(b)
-        : t.isAfter(b) && t.isBefore(a);
-    for (final e in recent) {
-      if (e.eventType != type) continue;
-      final limit = e.source == source && sameSourceDuplicateWindow < window
-          ? sameSourceDuplicateWindow
-          : window;
-      if (e.timestamp.difference(at).abs() > limit) continue;
-      final crossed = opposite != null &&
-          recent.any((o) =>
-              o.eventType == opposite && between(o.timestamp, e.timestamp, at));
-      if (!crossed) return true;
-    }
-    return false;
   }
 
   Future<List<LogEntry>> getEventLogs() async {

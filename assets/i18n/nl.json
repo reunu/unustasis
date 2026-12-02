@@ -334,7 +334,6 @@
     "activity_log_yesterday_at": "Gisteren om {time}",
     "activity_log_source_app": "Gestart in de app",
     "activity_log_source_background": "Gestart op de achtergrond",
-    "activity_log_source_scooter": "Op de scooter gedaan",
     "event_type_navigate": "Bestemming naar {scooterName} gestuurd",
     "activity_log_odometer": "Kilometerstand: {km} km",
     "activity_log_destination": "Naar {name}",

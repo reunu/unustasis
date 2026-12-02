@@ -53,11 +53,9 @@ void main() {
       expect(fromUtc.unlocksByMonth, fromLocal.unlocksByMonth);
     });
 
-    test('ignores navigation and on-scooter actions logged since December', () {
+    test('ignores navigation logged since December', () {
       final stats = computeRecapStats([
         _e(EventType.unlock, DateTime(2026, 12, 1, 8), at: _home),
-        _e(EventType.unlock, DateTime(2026, 12, 1, 9), source: EventSource.scooter, at: _work),
-        _e(EventType.openSeat, DateTime(2026, 12, 1, 9, 5), source: EventSource.scooter),
         _e(EventType.navigate, DateTime(2026, 12, 1, 10), at: _work),
       ], now: now);
       expect(stats.totalUnlocks, 1);

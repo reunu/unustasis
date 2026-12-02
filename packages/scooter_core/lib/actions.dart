@@ -60,18 +60,7 @@ enum EventType {
   navigate,
 }
 
-/// Persisted by name in the activity log; new values are only appended.
-enum EventSource {
-  app,
-  background,
-  auto,
-  unknown,
-  tasker,
-
-  /// Done on the scooter itself (keycard, key, seat button or auto-standby)
-  /// and seen through its state while the phone was connected.
-  scooter,
-}
+enum EventSource { app, background, auto, unknown, tasker }
 
 class ActionLocation {
   const ActionLocation(this.latitude, this.longitude);

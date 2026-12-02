@@ -391,7 +391,6 @@
     "activity_log_yesterday_at": "Gestern um {time}",
     "activity_log_source_app": "In der App ausgelöst",
     "activity_log_source_background": "Im Hintergrund ausgelöst",
-    "activity_log_source_scooter": "Am Roller ausgeführt",
     "event_type_navigate": "Ziel an {scooterName} gesendet",
     "activity_log_odometer": "Kilometerstand: {km} km",
     "activity_log_destination": "Nach {name}",

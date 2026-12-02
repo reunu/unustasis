@@ -273,9 +273,9 @@ RecapStats computeRecapStats(List<LogEntry> log, {required DateTime now, int yea
       .map((e) => e.inLocalTime())
       .where((e) => !recapDemoScooterIds.contains(e.scooterId))
       // The 2026 recap is defined on what the app logged all year. Navigation
-      // and actions done on the scooter itself only started being logged in
-      // December 2026; see docs/recap-2027-signals.md.
-      .where((e) => e.eventType != EventType.navigate && e.source != EventSource.scooter)
+      // only started being logged in December 2026; see
+      // docs/recap-2027-signals.md.
+      .where((e) => e.eventType != EventType.navigate)
       .where((e) => !e.timestamp.isBefore(start) && e.timestamp.isBefore(end))
       .toList()
     ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
@@ -453,7 +453,7 @@ RecapStats computeRecapStats(List<LogEntry> log, {required DateTime now, int yea
       EventSource.auto => RecapUnlockSource.auto,
       EventSource.background => RecapUnlockSource.widget,
       EventSource.tasker => RecapUnlockSource.tasker,
-      EventSource.unknown || EventSource.scooter => null,
+      EventSource.unknown => null,
     };
     if (source != null) sources.update(source, (v) => v + 1, ifAbsent: () => 1);
     final socs = [u.soc1, u.soc2].whereType<int>().where((s) => s > 0).toList();

@@ -334,7 +334,6 @@
     "activity_log_yesterday_at": "Hier à {time}",
     "activity_log_source_app": "Déclenché dans l’application",
     "activity_log_source_background": "Déclenché en arrière-plan",
-    "activity_log_source_scooter": "Effectué sur le scooter",
     "event_type_navigate": "Destination envoyée à {scooterName}",
     "activity_log_odometer": "Compteur : {km} km",
     "activity_log_destination": "Vers {name}",

@@ -35,7 +35,6 @@ void main() {
     ]);
     expect(EventSource.values.map((e) => e.toString()), [
       'EventSource.app', 'EventSource.background', 'EventSource.auto', 'EventSource.unknown', 'EventSource.tasker',
-      'EventSource.scooter',
     ]);
     final time = DateTime.utc(2026, 1, 2, 3, 4, 5, 6, 7);
     final entry = LogEntry(timestamp: time, eventType: EventType.lock,

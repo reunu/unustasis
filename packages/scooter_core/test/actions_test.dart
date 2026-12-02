@@ -19,7 +19,6 @@ void main() {
       'EventSource.auto',
       'EventSource.unknown',
       'EventSource.tasker',
-      'EventSource.scooter',
     ]);
   });
   test('immutable action defaults match service settings before restore', () {

@@ -314,7 +314,6 @@
     "activity_log_yesterday_at": "Yesterday at {time}",
     "activity_log_source_app": "Ordered from the app",
     "activity_log_source_background": "Ordered from below deck",
-    "activity_log_source_scooter": "Done aboard the vessel",
     "event_type_navigate": "Set a course for {scooterName}",
     "activity_log_odometer": "Ship's log: {km} km",
     "activity_log_destination": "Bound for {name}",

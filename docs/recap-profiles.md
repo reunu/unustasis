@@ -47,9 +47,8 @@ Notes on the ranking:
 - Among traits that don't qualify, ties have no explicit tie-breaker.
 - Every input counts only unlocks (or events) inside the recap window:
   January 1, 2026 until now, or until December 31 once the year is over. Demo
-  scooters are excluded, and so are navigation events and actions done on the
-  scooter itself, which are only logged since December 2026
-  (see `recap-2027-signals.md`).
+  scooters are excluded, and so are navigation events, which are only logged
+  since December 2026 (see `recap-2027-signals.md`).
 
 ## The traits
 

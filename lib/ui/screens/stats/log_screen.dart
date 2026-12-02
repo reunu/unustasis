@@ -40,7 +40,6 @@ class LogScreen extends StatelessWidget {
       EventSource.background => FlutterI18n.translate(context, "activity_log_source_background"),
       EventSource.auto => FlutterI18n.translate(context, "activity_log_source_auto"),
       EventSource.tasker => 'Tasker',
-      EventSource.scooter => FlutterI18n.translate(context, "activity_log_source_scooter"),
       EventSource.unknown => null,
     };
   }

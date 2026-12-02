@@ -95,8 +95,6 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
   String? updateTargetName;
   late final NavigationRuntime navigation;
   late final ScooterActions actions;
-  late final ScooterSideActivity<_ObservedMoment> _scooterSideActivity =
-      ScooterSideActivity(capture: _captureMoment, emit: _logScooterSideAction);
   final _actionWarnings = StreamController<HandlebarWarning>.broadcast(sync: true);
   Stream<HandlebarWarning> get actionWarnings => _actionWarnings.stream;
   bool get autoUnlockCoolingDown => actions.coolingDown;
@@ -250,7 +248,8 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
 
   /// Scooter readings logged with a lock or unlock, for the yearly recap.
   /// Reading starts right away so the values belong to the event. Null for
-  /// other events, or once the phone is on another scooter.
+  /// other events, once the phone is on another scooter, or while activity
+  /// logging is off (then nothing is read at all).
   Future<EventReadings?>? _readingsFor(EventType kind, String scooterId) {
     if (kind != EventType.lock && kind != EventType.unlock) return null;
     if (currentScooterId != scooterId) return null;
@@ -265,20 +264,21 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
     // while the connection this event happened on is still the current one.
     final sameConnection = _telemetry.connectionGuard();
     bool same() => currentScooterId == scooterId && sameConnection();
-    // Both reads run at once; handlers are attached now so a failure while the
-    // other is still pending is never an unhandled error.
-    final odometer =
-        _telemetry.readOdometer().timeout(const Duration(seconds: 3), onTimeout: () => null).catchError((Object e) {
-      log.fine('Odometer not logged: $e');
-      return null;
-    });
-    final trip = wantsTrip
-        ? refreshTripCounter().timeout(const Duration(seconds: 5), onTimeout: () => null).catchError((Object e) {
-            log.fine('Trip counter not logged: $e');
-            return null;
-          })
-        : Future<TripCounterSnapshot?>.value();
     return () async {
+      if (!await StatisticsHelper().isEventLoggingEnabled()) return null;
+      // Both reads run at once; handlers are attached now so a failure while
+      // the other is still pending is never an unhandled error.
+      final odometer =
+          _telemetry.readOdometer().timeout(const Duration(seconds: 3), onTimeout: () => null).catchError((Object e) {
+        log.fine('Odometer not logged: $e');
+        return null;
+      });
+      final trip = wantsTrip
+          ? refreshTripCounter().timeout(const Duration(seconds: 5), onTimeout: () => null).catchError((Object e) {
+              log.fine('Trip counter not logged: $e');
+              return null;
+            })
+          : Future<TripCounterSnapshot?>.value();
       var meters = await odometer;
       var counter = await trip;
       if (same()) {
@@ -297,33 +297,6 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
                 meters: counter.distanceMeters, seconds: counter.ridingSeconds, resetAt: counter.lastReset?.dateTime),
       );
     }();
-  }
-
-  /// Taken when a change on the scooter is observed, not when it is logged
-  /// after the settle delay: by then the phone may have disconnected, or
-  /// reconnected with other values.
-  _ObservedMoment _captureMoment(String scooterId, EventType kind) {
-    final here = currentScooterId == scooterId;
-    return (
-      soc1: here ? _telemetry.battery.primarySOC : null,
-      soc2: here ? _telemetry.battery.secondarySOC : null,
-      readings: _readingsFor(kind, scooterId),
-    );
-  }
-
-  void _logScooterSideAction(String scooterId, EventType kind, DateTime at, _ObservedMoment? moment) {
-    log.info('Logging ${kind.name} done on the scooter');
-    StatisticsHelper().logEvent(
-      eventType: kind,
-      scooterId: scooterId,
-      source: EventSource.scooter,
-      timestamp: at,
-      soc1: moment?.soc1,
-      soc2: moment?.soc2,
-      readings: moment?.readings,
-      // Another isolate may have logged the same action from the app.
-      skipIfLoggedWithin: const Duration(seconds: 30),
-    );
   }
 
   void updateScooterPing(String id) async {
@@ -1100,7 +1073,6 @@ class _ServiceTelemetryEffects implements ScooterTelemetryEffects {
     if (saved != null && trip != null && !_sameTripCounter(saved.cachedTripCounter, trip)) {
       saved.cacheTripCounter(trip);
     }
-    service._scooterSideActivity.observe(snapshot);
     service._telemetryChanged();
     service.actions.telemetryChanged();
   }
@@ -1129,10 +1101,8 @@ class _ServiceActionEffects implements ScooterActionEffects {
   _ServiceActionEffects(this.service);
   final ScooterService service;
   @override
-  void acknowledged(ActionEvent event) {
-    service._scooterSideActivity.appAction(event.scooterId, event.kind);
-    acknowledgeAppAction(event, readings: service._readingsFor(event.kind, event.scooterId));
-  }
+  void acknowledged(ActionEvent event) =>
+      acknowledgeAppAction(event, readings: service._readingsFor(event.kind, event.scooterId));
 
   @override
   void handlebarWarning(HandlebarWarning warning) {
@@ -1176,9 +1146,6 @@ class _ServiceActionEffects implements ScooterActionEffects {
   @override
   void failed(Object error, StackTrace stack) => service.log.warning('Action effect failed', error, stack);
 }
-
-/// What [ScooterService] captures when it observes an action on the scooter.
-typedef _ObservedMoment = ({int? soc1, int? soc2, Future<EventReadings?>? readings});
 
 void acknowledgeAppAction(ActionEvent event, {Future<EventReadings?>? readings}) {
   if (event.kind == EventType.lock || event.kind == EventType.unlock) HapticFeedback.heavyImpact();

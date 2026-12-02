@@ -79,7 +79,7 @@ void main() {
     final entry = LogEntry(
       timestamp: DateTime.utc(2027, 3, 4, 5, 6, 7),
       eventType: EventType.lock,
-      source: EventSource.scooter,
+      source: EventSource.app,
       scooterId: 'A',
       soc1: 61,
       odometerMeters: 12345,
@@ -99,7 +99,7 @@ void main() {
     });
     expect(json.containsKey('destination'), isFalse);
     final back = LogEntry.fromJsonString(entry.toJsonString());
-    expect(back.source, EventSource.scooter);
+    expect(back.source, EventSource.app);
     expect(back.odometerMeters, 12345);
     expect([back.cycles1, back.cycles2], [40, 12]);
     expect([back.nrfVersion, back.systemVersion], ['v1.2.0', 'v0.9.1']);

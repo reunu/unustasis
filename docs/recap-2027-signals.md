@@ -4,8 +4,7 @@ The 2026 recap could only use what the activity log had stored all year:
 lock, unlock, seat, hibernate and wake events with time, source, battery
 charge and location. The scooter tells the app much more than that while it is
 connected, so from December 2026 the log also keeps the signals below. They
-make next year's recap possible: how far, how long, where to, and the rides
-that never passed through the app.
+make next year's recap possible: how far, how long and where to.
 
 All of it stays on the phone, like the rest of the activity log. The privacy
 note on the log screen, clearing the log and turning logging off behave as
@@ -52,36 +51,9 @@ including a queued favorite, which is recognised by its id. Other names come
 from reverse geocoding, and the recap promises never to show those. Reordering
 a route re-sends known stops and is not logged again.
 
-### New source: `EventSource.scooter`
-
-Unlocks, locks and seat openings done **on the scooter itself** (keycard,
-key, seat button, or the scooter going to stand-by on its own) never passed
-through the app. Until now they were missing from the log, so a rider who
-mostly uses a keycard looked like they hardly rode at all.
-
-`ScooterSideActivity` (`lib/service/activity_recorder.dart`) watches the
-telemetry while the phone is connected:
-
-- **unlock**: stand-by → any "on" state (parked, ready to drive, …)
-- **lock**: an "on" state → stand-by or shutting down
-- **seat**: seat closed → open
-
-Each observation waits 6 s and is dropped if the app acknowledged the same
-action for the same scooter within 20 s of it. Otherwise every app unlock
-would be logged twice. The first reading after connecting only sets the
-baseline, so a reconnect is never counted as an unlock. When the entry is
-written, the store also drops it if an entry of the same kind for the same
-scooter is already within 30 s (`skipIfLoggedWithin`). That covers the case
-where the widget's background isolate logged the app action.
-
-These events carry battery charge, odometer, cycles and the trip counter like
-app actions do. Their location is the phone's position, which is next to the
-scooter while connected.
-
 ### The 2026 recap ignores all of this
 
-`computeRecapStats` skips `navigate` events and `EventSource.scooter` events,
-so the published 2026 definitions (`docs/recap-profiles.md`) still hold for
+`computeRecapStats` skips `navigate` events, so the published 2026 definitions (`docs/recap-profiles.md`) still hold for
 the rest of December. The new fields on ordinary events are simply not read.
 
 ## Using it in the 2027 recap
@@ -130,12 +102,6 @@ ideas, from most to least robust:
   the next lock, or up to 10 min before the unlock.
 - Multi-stop routes planned (`via == routeStop`).
 
-### Every ride, not just app rides
-
-- Ride counts, streaks and favorite hours that include keycard rides.
-- The "how you unlock" slide gains an **on the scooter** slice.
-- Busy Bee counts seat openings done on the scooter.
-
 ### Firmware
 
 - Updates installed this year (changes of `nrf` / `system` between unlocks).
@@ -151,11 +117,7 @@ traits:
 | The Navigator | share of rides with navigation |
 | The Long Hauler | average ride distance |
 | The Hopper | many short rides (median distance) |
-| Old School | share of unlocks done on the scooter |
 | The Efficient | km per % charge |
-
-Ghost Rider's share should keep "all unlocks" as its denominator. That
-denominator now includes keycard unlocks, which makes the share more honest.
 
 ## Deliberately not logged
 
