@@ -134,8 +134,8 @@ void main() {
   test('entry points show in the recap window only in release builds', () {
     expect(RecapAvailability.isAvailable(now: DateTime(2026, 11, 30), debug: false), isFalse);
     expect(RecapAvailability.isAvailable(now: DateTime(2026, 12, 1), debug: false), isTrue);
-    expect(RecapAvailability.isAvailable(now: DateTime(2027, 1, 31, 23), debug: false), isTrue);
-    expect(RecapAvailability.isAvailable(now: DateTime(2027, 2, 1), debug: false), isFalse);
+    expect(RecapAvailability.isAvailable(now: DateTime(2027, 1, 15, 23, 59), debug: false), isTrue);
+    expect(RecapAvailability.isAvailable(now: DateTime(2027, 1, 16), debug: false), isFalse);
     expect(RecapAvailability.isAvailable(now: DateTime(2026, 6, 1), debug: true), isTrue);
   });
 

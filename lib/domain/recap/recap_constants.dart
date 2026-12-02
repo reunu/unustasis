@@ -9,7 +9,9 @@ const int recapYear = 2026;
 /// When the entry card and the home-screen dot are shown (release builds).
 /// Debug builds always show them.
 final DateTime recapVisibleFrom = DateTime(2026, 12, 1);
-final DateTime recapVisibleUntil = DateTime(2027, 2, 1); // exclusive
+
+/// Shown until mid-January: the last day is 15 January.
+final DateTime recapVisibleUntil = DateTime(2027, 1, 16); // exclusive
 
 /// Scooter IDs written by `StatisticsHelper.addDemoLogs`.
 const Set<String> recapDemoScooterIds = {'CA:6F:46:FD:EF:DC', 'F1:99:B2:59:94:21'};
