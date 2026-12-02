@@ -125,7 +125,7 @@ Future<RecapData> loadRecap({
   final destinations = [
     for (final saved in savedScooters.values)
       for (final d in saved.cachedDestinations ?? const <NavDestination>[])
-        if (d.name != null && d.name!.trim().isNotEmpty) RecapNamedSpot(d.location, d.name!.trim()),
+        if (!d.nameInferred && d.name != null && d.name!.trim().isNotEmpty) RecapNamedSpot(d.location, d.name!.trim()),
     if (useMockData) ...mockRecapDestinations(),
   ];
   return RecapData(

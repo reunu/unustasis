@@ -88,21 +88,23 @@ class ScooterSideActivity {
 }
 
 /// What the activity log keeps about a navigation request. Names and the
-/// home/work/school type only survive for the rider's own favorites: other
-/// names come from reverse geocoding, and the recap never shows those.
+/// home/work/school type only survive when the rider gave them to one of their
+/// favorites: other names come from reverse geocoding, and neither the log nor
+/// the recap keeps those, nor a type guessed from them.
 LoggedDestination loggedDestination(
   NavigationDestination destination,
   NavigationDispatch via, {
   Iterable<NavigationDestination> favorites = const [],
 }) {
-  final favorite =
-      via == NavigationDispatch.favorite || (destination.id != null && favorites.any((f) => f.id == destination.id));
+  final match = destination.id == null ? null : favorites.where((f) => f.id == destination.id).firstOrNull;
+  final favorite = via == NavigationDispatch.favorite || match != null;
+  final riderNamed = favorite && !destination.nameInferred && !(match?.nameInferred ?? false);
   final name = destination.name?.trim();
   return LoggedDestination(
     location: destination.location,
     via: via,
-    type: favorite ? destination.type : null,
-    name: favorite && name != null && name.isNotEmpty ? name : null,
+    type: riderNamed ? destination.type : null,
+    name: riderNamed && name != null && name.isNotEmpty ? name : null,
   );
 }
 

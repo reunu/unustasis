@@ -131,6 +131,23 @@ void main() {
       expect(d.via, NavigationDispatch.queued);
     });
 
+    test('drops a looked-up name on a favorite, and the type guessed from it', () {
+      final unnamed = NavigationDestination(
+          location: const LatLng(52.51, 13.42),
+          name: 'Homestead Road 4',
+          id: '9',
+          type: SpecialDestinationType.home,
+          nameInferred: true);
+      for (final via in [NavigationDispatch.favorite, NavigationDispatch.queued]) {
+        final d = loggedDestination(unnamed, via, favorites: [unnamed]);
+        expect(d.name, isNull, reason: via.name);
+        expect(d.type, isNull, reason: via.name);
+      }
+      // A copy that lost the mark is still caught by the cached favorite.
+      final stripped = NavigationDestination(location: unnamed.location, name: unnamed.name, id: '9');
+      expect(loggedDestination(stripped, NavigationDispatch.queued, favorites: [unnamed]).name, isNull);
+    });
+
     test('drops looked-up names and the type guessed from them', () {
       final d = loggedDestination(searched, NavigationDispatch.destination, favorites: [office]);
       expect(d.location, const LatLng(52.5, 13.3));
