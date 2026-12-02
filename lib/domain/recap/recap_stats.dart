@@ -268,6 +268,9 @@ RecapStats computeRecapStats(List<LogEntry> log, {required DateTime now, int yea
   final end = partial ? now : yearEnd;
 
   final entries = log
+      // Every calendar field below (day, hour, weekday, month) is the rider's
+      // local time, also for entries that were logged in UTC.
+      .map((e) => e.inLocalTime())
       .where((e) => !recapDemoScooterIds.contains(e.scooterId))
       // The 2026 recap is defined on what the app logged all year. Navigation
       // and actions done on the scooter itself only started being logged in

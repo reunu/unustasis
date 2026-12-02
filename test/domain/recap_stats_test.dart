@@ -35,6 +35,24 @@ void main() {
       expect(stats.windowEnd, now);
     });
 
+    test('reads days, hours, weekdays and months in local time, also for UTC entries', () {
+      // Late evening UTC is already the next day east of Greenwich; early morning
+      // UTC is still the previous day in the Americas.
+      final instants = [DateTime.utc(2026, 6, 30, 23, 30), DateTime.utc(2026, 3, 1, 3, 15)];
+      final fromUtc = computeRecapStats([for (final t in instants) _e(EventType.unlock, t)], now: now);
+      final fromLocal = computeRecapStats([for (final t in instants) _e(EventType.unlock, t.toLocal())], now: now);
+      final local = instants.map((t) => t.toLocal()).toList();
+      expect(fromUtc.unlocksPerDay, {for (final t in local) DateTime(t.year, t.month, t.day): 1});
+      for (final t in local) {
+        expect(fromUtc.unlocksByHour[t.hour], 1);
+        expect(fromUtc.unlocksByWeekday[t.weekday - 1], greaterThanOrEqualTo(1));
+        expect(fromUtc.unlocksByMonth[t.month - 1], greaterThanOrEqualTo(1));
+      }
+      expect(fromUtc.unlocksByHour, fromLocal.unlocksByHour);
+      expect(fromUtc.unlocksByWeekday, fromLocal.unlocksByWeekday);
+      expect(fromUtc.unlocksByMonth, fromLocal.unlocksByMonth);
+    });
+
     test('ignores navigation and on-scooter actions logged since December', () {
       final stats = computeRecapStats([
         _e(EventType.unlock, DateTime(2026, 12, 1, 8), at: _home),

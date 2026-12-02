@@ -3,6 +3,34 @@ import 'package:test/test.dart';
 import 'package:scooter_core/activity.dart';
 
 void main() {
+  test('inLocalTime converts UTC entries and keeps everything else', () {
+    final utc = LogEntry(
+      timestamp: DateTime.utc(2026, 6, 30, 23, 30),
+      eventType: EventType.lock,
+      source: EventSource.app,
+      scooterId: 'A',
+      soc1: 80,
+      odometerMeters: 1200,
+      destination: const LoggedDestination(
+          location: LatLng(52.5, 13.4),
+          via: NavigationDispatch.favorite,
+          name: 'Home'),
+    );
+    final local = utc.inLocalTime();
+    expect(local.timestamp.isUtc, isFalse);
+    expect(local.timestamp, DateTime.utc(2026, 6, 30, 23, 30).toLocal());
+    expect(
+        local.toJsonString(),
+        utc.toJsonString().replaceFirst(utc.timestamp.toIso8601String(),
+            local.timestamp.toIso8601String()));
+    final alreadyLocal = LogEntry(
+        timestamp: DateTime(2026, 6, 30, 23, 30),
+        eventType: EventType.unlock,
+        source: EventSource.app,
+        scooterId: 'A');
+    expect(identical(alreadyLocal.inLocalTime(), alreadyLocal), isTrue);
+  });
+
   test(
       'activity JSON remains the exact preference record including nulls and coordinate shape',
       () {

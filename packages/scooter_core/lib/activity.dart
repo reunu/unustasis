@@ -134,6 +134,28 @@ class LogEntry {
     this.destination,
   });
 
+  /// This entry with its [timestamp] in local time. Entries can be logged in
+  /// UTC; anything that reads calendar fields (day, hour, weekday) needs the
+  /// rider's local time.
+  LogEntry inLocalTime() => !timestamp.isUtc
+      ? this
+      : LogEntry(
+          timestamp: timestamp.toLocal(),
+          eventType: eventType,
+          source: source,
+          scooterId: scooterId,
+          soc1: soc1,
+          soc2: soc2,
+          location: location,
+          odometerMeters: odometerMeters,
+          cycles1: cycles1,
+          cycles2: cycles2,
+          nrfVersion: nrfVersion,
+          systemVersion: systemVersion,
+          trip: trip,
+          destination: destination,
+        );
+
   @override
   String toString() {
     return 'LogEntry at $timestamp: ${eventType.toString()} from ${source.toString()} for scooter $scooterId at location $location';
