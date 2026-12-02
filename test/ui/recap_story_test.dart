@@ -320,6 +320,60 @@ void main() {
     expect(unlocks.duration! - PowerButtonRain.burstLength, greaterThanOrEqualTo(const Duration(seconds: 2)));
   });
 
+  testWidgets('the outro switches the scooter lights on: DRL first, then the high beam', (tester) async {
+    final data = _data();
+    final pages = buildRecapPages(data);
+    await _pump(tester, data);
+    for (var i = 1; i < pages.length - 1; i++) {
+      await _next(tester);
+    }
+    double opacity(String light) => tester
+        .widget<Opacity>(find
+            .ancestor(of: find.image(AssetImage('images/scooter/$light.webp')), matching: find.byType(Opacity))
+            .first)
+        .opacity;
+    expect(find.image(const AssetImage('images/scooter/light_ring.webp')), findsNothing,
+        reason: 'only the last page has lights');
+
+    await tester.tapAt(const Offset(300, 420));
+    await tester.pump();
+    expect(find.text('Thanks for riding.'), findsOneWidget);
+    expect(opacity('light_ring'), 0);
+    expect(opacity('light_beam'), 0);
+
+    Duration? drlOn, beamStarted;
+    for (var ms = 0; ms <= 3000; ms += 50) {
+      final drl = opacity('light_ring'), beam = opacity('light_beam');
+      if (beam > 0) {
+        beamStarted ??= Duration(milliseconds: ms);
+        expect(drl, 1, reason: 'the high beam waits for the DRL');
+      }
+      if (drl == 1) drlOn ??= Duration(milliseconds: ms);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(drlOn, isNotNull);
+    expect(beamStarted, greaterThan(drlOn!));
+    expect(opacity('light_ring'), 1);
+    expect(opacity('light_beam'), 1);
+  });
+
+  testWidgets('with reduced motion the outro shows the lights on right away', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures.allOn;
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final data = _data();
+    final pages = buildRecapPages(data);
+    await _pump(tester, data);
+    for (var i = 1; i < pages.length; i++) {
+      await _next(tester);
+    }
+    for (final light in ['light_ring', 'light_beam']) {
+      final fade = tester.widget<Opacity>(find
+          .ancestor(of: find.image(AssetImage('images/scooter/$light.webp')), matching: find.byType(Opacity))
+          .first);
+      expect(fade.opacity, 1, reason: light);
+    }
+  });
+
   testWidgets('the outro closes the recap', (tester) async {
     final data = _data();
     final pages = buildRecapPages(data);

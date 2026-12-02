@@ -197,8 +197,12 @@ const _scooterAspectRatio = 866 / 1800;
 /// The scooter as large as the space allows, sized like the home screen's:
 /// as tall as fits, but no wider than 55 % of the screen.
 class _ScooterFill extends StatelessWidget {
-  const _ScooterFill(this.color);
+  const _ScooterFill(this.color, {this.lightsOn = false});
   final int color;
+
+  /// Switches the lights on once the page is shown: first the daytime running
+  /// light (the home screen's light ring), then the high beam.
+  final bool lightsOn;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -206,10 +210,46 @@ class _ScooterFill extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.55),
-            child: AspectRatio(aspectRatio: _scooterAspectRatio, child: _scooterImage(color)),
+            child: AspectRatio(
+              aspectRatio: _scooterAspectRatio,
+              child: lightsOn ? _ScooterLightsOn(_scooterImage(color)) : _scooterImage(color),
+            ),
           ),
         ),
       );
+}
+
+/// The scooter's lights coming on in order: DRL first, then the high beam.
+class _ScooterLightsOn extends StatelessWidget {
+  const _ScooterLightsOn(this.scooter);
+  final Widget scooter;
+
+  static const _duration = Duration(milliseconds: 2200);
+
+  // Fractions of [_duration]: the DRL after the page has settled, the high
+  // beam once the DRL is fully on.
+  static const _drl = Interval(0.25, 0.5, curve: Curves.easeOut);
+  static const _highBeam = Interval(0.7, 1, curve: Curves.easeOut);
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: still ? 1 : 0, end: 1),
+      duration: still ? Duration.zero : _duration,
+      builder: (context, t, _) => Stack(fit: StackFit.expand, children: [
+        scooter,
+        Opacity(
+          opacity: _drl.transform(t),
+          child: Image.asset('images/scooter/light_ring.webp', fit: BoxFit.contain),
+        ),
+        Opacity(
+          opacity: _highBeam.transform(t),
+          child: Image.asset('images/scooter/light_beam.webp', fit: BoxFit.contain),
+        ),
+      ]),
+    );
+  }
 }
 
 /// Rounded grey container, like the cards on the Scooter screen.
@@ -1259,7 +1299,7 @@ class _OutroPage extends StatelessWidget {
           empty ? rt(context, 'recap_empty_body') : rt(context, 'recap_outro_subtitle', {'next': '${recapYear + 1}'}),
           style: recapLead(context),
         ),
-        Expanded(child: _ScooterFill(data.scooterColor)),
+        Expanded(child: _ScooterFill(data.scooterColor, lightsOn: true)),
         PrimaryButton(
           text: rt(context, 'recap_close'),
           onPressed: () => Navigator.of(context).maybePop(),
