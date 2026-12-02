@@ -598,6 +598,27 @@ void main() {
     expect(await h.telemetry.readOdometer(), isNull);
   });
 
+  test('connectionGuard ends with its connection, even on the same scooter',
+      () async {
+    final h = _Harness(optional: false);
+    addTearDown(h.dispose);
+    expect(h.telemetry.connectionGuard()(), isFalse,
+        reason: 'nothing connected');
+    await h.connect('A');
+    final first = h.telemetry.connectionGuard();
+    expect(first(), isTrue);
+    await h.connect('A');
+    expect(first(), isTrue,
+        reason: 'connecting to the linked scooter keeps it');
+    h.devices.single.drop();
+    await h.connect('A');
+    expect(first(), isFalse, reason: 'a reconnect to A is a new connection');
+    final second = h.telemetry.connectionGuard();
+    expect(second(), isTrue);
+    h.telemetry.invalidate();
+    expect(second(), isFalse);
+  });
+
   test('seed retains non-protection cache and two cached capabilities',
       () async {
     final h = _Harness();

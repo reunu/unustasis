@@ -260,7 +260,10 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
     final system = kind == EventType.unlock ? firmware.imxVersion : null;
     // The trip counter is only worth an extended command at the end of a ride.
     final wantsTrip = kind == EventType.lock && firmware.supportsTripCounter == true;
-    bool same() => currentScooterId == scooterId;
+    // The caches below are shared across connections; only fall back to them
+    // while the connection this event happened on is still the current one.
+    final sameConnection = _telemetry.connectionGuard();
+    bool same() => currentScooterId == scooterId && sameConnection();
     // Both reads run at once; handlers are attached now so a failure while the
     // other is still pending is never an unhandled error.
     final odometer =
