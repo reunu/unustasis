@@ -241,6 +241,38 @@ void main() {
     expect(entries.map((e) => e.timestamp.difference(t).inSeconds), [0, 12]);
   });
 
+  test('skipIfLoggedWithin never matches across an opposite action', () async {
+    final t = DateTime.utc(2027, 6, 1, 8);
+    await store.logEvent(
+        eventType: EventType.unlock,
+        scooterId: 'A',
+        source: EventSource.app,
+        timestamp: t);
+    await store.logEvent(
+        eventType: EventType.lock,
+        scooterId: 'A',
+        source: EventSource.app,
+        timestamp: t.add(const Duration(seconds: 8)));
+    // A keycard unlock right after: a second ride.
+    await store.logEvent(
+        eventType: EventType.unlock,
+        scooterId: 'A',
+        source: EventSource.scooter,
+        timestamp: t.add(const Duration(seconds: 10)),
+        skipIfLoggedWithin: const Duration(seconds: 30));
+    // The other isolate's copy of the app lock is still dropped.
+    await store.logEvent(
+        eventType: EventType.lock,
+        scooterId: 'A',
+        source: EventSource.scooter,
+        timestamp: t.add(const Duration(seconds: 9)),
+        skipIfLoggedWithin: const Duration(seconds: 30));
+    await store.pendingWrites;
+    final entries = await store.getEventLogs();
+    expect(entries.map((e) => '${e.eventType.name}:${e.source.name}'),
+        ['unlock:app', 'lock:app', 'unlock:scooter']);
+  });
+
   test('navigation destinations are stored with the entry', () async {
     await store.logEvent(
         eventType: EventType.navigate,

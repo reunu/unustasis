@@ -95,7 +95,8 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
   String? updateTargetName;
   late final NavigationRuntime navigation;
   late final ScooterActions actions;
-  late final ScooterSideActivity _scooterSideActivity = ScooterSideActivity(emit: _logScooterSideAction);
+  late final ScooterSideActivity<_ObservedMoment> _scooterSideActivity =
+      ScooterSideActivity(capture: _captureMoment, emit: _logScooterSideAction);
   final _actionWarnings = StreamController<HandlebarWarning>.broadcast(sync: true);
   Stream<HandlebarWarning> get actionWarnings => _actionWarnings.stream;
   bool get autoUnlockCoolingDown => actions.coolingDown;
@@ -298,17 +299,28 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
     }();
   }
 
-  void _logScooterSideAction(String scooterId, EventType kind, DateTime at) {
+  /// Taken when a change on the scooter is observed, not when it is logged
+  /// after the settle delay: by then the phone may have disconnected, or
+  /// reconnected with other values.
+  _ObservedMoment _captureMoment(String scooterId, EventType kind) {
     final here = currentScooterId == scooterId;
+    return (
+      soc1: here ? _telemetry.battery.primarySOC : null,
+      soc2: here ? _telemetry.battery.secondarySOC : null,
+      readings: _readingsFor(kind, scooterId),
+    );
+  }
+
+  void _logScooterSideAction(String scooterId, EventType kind, DateTime at, _ObservedMoment? moment) {
     log.info('Logging ${kind.name} done on the scooter');
     StatisticsHelper().logEvent(
       eventType: kind,
       scooterId: scooterId,
       source: EventSource.scooter,
       timestamp: at,
-      soc1: here ? _telemetry.battery.primarySOC : null,
-      soc2: here ? _telemetry.battery.secondarySOC : null,
-      readings: _readingsFor(kind, scooterId),
+      soc1: moment?.soc1,
+      soc2: moment?.soc2,
+      readings: moment?.readings,
       // Another isolate may have logged the same action from the app.
       skipIfLoggedWithin: const Duration(seconds: 30),
     );
@@ -1164,6 +1176,9 @@ class _ServiceActionEffects implements ScooterActionEffects {
   @override
   void failed(Object error, StackTrace stack) => service.log.warning('Action effect failed', error, stack);
 }
+
+/// What [ScooterService] captures when it observes an action on the scooter.
+typedef _ObservedMoment = ({int? soc1, int? soc2, Future<EventReadings?>? readings});
 
 void acknowledgeAppAction(ActionEvent event, {Future<EventReadings?>? readings}) {
   if (event.kind == EventType.lock || event.kind == EventType.unlock) HapticFeedback.heavyImpact();

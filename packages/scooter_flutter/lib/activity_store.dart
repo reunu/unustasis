@@ -105,18 +105,36 @@ class ActivityStore {
   /// Whether the same action for the same scooter is already among the latest
   /// entries. Entries from another source (the app, maybe in another isolate)
   /// match within [window]; earlier entries from the same source only within
-  /// [sameSourceDuplicateWindow], so genuine repeats are kept.
+  /// [sameSourceDuplicateWindow], so genuine repeats are kept. A lock or
+  /// unlock never matches across an opposite one in between: app unlock, app
+  /// lock, then a keycard unlock is a second ride, not a copy of the first.
   static bool _loggedRecently(List<String> logs, EventType type,
       String scooterId, EventSource source, DateTime at, Duration window) {
+    final opposite = switch (type) {
+      EventType.lock => EventType.unlock,
+      EventType.unlock => EventType.lock,
+      _ => null,
+    };
+    final recent = <LogEntry>[];
     for (final raw in logs.reversed.take(20)) {
       try {
         final e = LogEntry.fromJsonString(raw);
-        if (e.eventType != type || e.scooterId != scooterId) continue;
-        final limit = e.source == source && sameSourceDuplicateWindow < window
-            ? sameSourceDuplicateWindow
-            : window;
-        if (e.timestamp.difference(at).abs() <= limit) return true;
+        if (e.scooterId == scooterId) recent.add(e);
       } catch (_) {}
+    }
+    bool between(DateTime t, DateTime a, DateTime b) => a.isBefore(b)
+        ? t.isAfter(a) && t.isBefore(b)
+        : t.isAfter(b) && t.isBefore(a);
+    for (final e in recent) {
+      if (e.eventType != type) continue;
+      final limit = e.source == source && sameSourceDuplicateWindow < window
+          ? sameSourceDuplicateWindow
+          : window;
+      if (e.timestamp.difference(at).abs() > limit) continue;
+      final crossed = opposite != null &&
+          recent.any((o) =>
+              o.eventType == opposite && between(o.timestamp, e.timestamp, at));
+      if (!crossed) return true;
     }
     return false;
   }

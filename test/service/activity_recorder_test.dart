@@ -33,12 +33,19 @@ TelemetrySnapshot _snap(ScooterState? state, {String? id = 'A', int generation =
 void main() {
   late _Clock clock;
   late List<String> logged;
-  late ScooterSideActivity activity;
+  late ScooterSideActivity<int> activity;
+  late List<int?> captured;
   setUp(() {
     clock = _Clock();
     logged = [];
+    captured = [];
     activity = ScooterSideActivity(
-      emit: (id, kind, at) => logged.add('$id:${kind.name}@${at.minute}:${at.second}'),
+      // Stands in for battery and readings: the second the change was seen.
+      capture: (id, kind) => clock.now.second,
+      emit: (id, kind, at, moment) {
+        logged.add('$id:${kind.name}@${at.minute}:${at.second}');
+        captured.add(moment);
+      },
       now: () => clock.now,
       schedule: clock.schedule,
     );
@@ -110,6 +117,54 @@ void main() {
     activity.observe(_snap(ScooterState.booting, seatClosed: false));
     clock.advance(const Duration(minutes: 1));
     expect(logged, isEmpty);
+  });
+
+  test('what describes the moment is captured when the change is seen, not after settling', () {
+    activity.observe(_snap(ScooterState.standby));
+    clock.advance(const Duration(seconds: 3));
+    activity.observe(_snap(ScooterState.parked));
+    clock.advance(const Duration(seconds: 10));
+    expect(logged, ['A:unlock@0:3']);
+    expect(captured, [3]);
+  });
+
+  test('an unknown blip in between does not hide an unlock or a lock', () {
+    activity.observe(_snap(ScooterState.standby));
+    activity.observe(_snap(ScooterState.unknown));
+    activity.observe(_snap(ScooterState.parked));
+    clock.advance(const Duration(minutes: 10));
+    activity.observe(_snap(ScooterState.parked));
+    activity.observe(_snap(null));
+    activity.observe(_snap(ScooterState.standby));
+    clock.advance(const Duration(seconds: 10));
+    expect(logged, ['A:unlock@0:0', 'A:lock@10:0']);
+  });
+
+  test('an app action explains one change only, and not one after an opposite change', () {
+    activity.observe(_snap(ScooterState.standby));
+    // App unlock at 0 s and app lock at 8 s, each explaining its own change.
+    activity.appAction('A', EventType.unlock);
+    clock.advance(const Duration(seconds: 1));
+    activity.observe(_snap(ScooterState.parked));
+    clock.advance(const Duration(seconds: 7));
+    activity.appAction('A', EventType.lock);
+    clock.advance(const Duration(seconds: 1));
+    activity.observe(_snap(ScooterState.standby));
+    // Keycard unlock at 10 s: a new ride, not the app unlock again.
+    clock.advance(const Duration(seconds: 1));
+    activity.observe(_snap(ScooterState.parked));
+    clock.advance(const Duration(seconds: 10));
+    expect(logged, ['A:unlock@0:10']);
+
+    // An unlock the app sent while already unlocked leaves an unused
+    // acknowledgement; the next lock retires it.
+    activity.appAction('A', EventType.unlock);
+    clock.advance(const Duration(seconds: 2));
+    activity.observe(_snap(ScooterState.standby));
+    clock.advance(const Duration(seconds: 2));
+    activity.observe(_snap(ScooterState.parked));
+    clock.advance(const Duration(seconds: 10));
+    expect(logged, ['A:unlock@0:10', 'A:lock@0:22', 'A:unlock@0:24']);
   });
 
   group('loggedDestination', () {
