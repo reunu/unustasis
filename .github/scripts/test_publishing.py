@@ -85,6 +85,7 @@ class PublishingTests(unittest.TestCase):
         for profile in ("Stasis App Store CI", "Stasis Widget App Store CI"):
             self.assertIn(f'PROVISIONING_PROFILE_SPECIFIER = "{profile}";', configured)
         self.assertEqual(2, configured.count("DEVELOPMENT_TEAM = ABC1234567;"))
+        self.assertEqual(2, configured.count('"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";'))
         self.assertEqual(original.count("PRODUCT_BUNDLE_IDENTIFIER = de.freal.unustasis;"),
                          configured.count("PRODUCT_BUNDLE_IDENTIFIER = de.freal.unustasis;"))
 

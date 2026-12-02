@@ -43,10 +43,14 @@ def configure(text, team_id):
                 "CODE_SIGN_STYLE = Manual;\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = ",
                 1,
             )
+        # The project-level Release configuration inherits Flutter's
+        # development identity, which cannot sign with an App Store profile.
         block = block.replace(
             'PRODUCT_NAME = "$(TARGET_NAME)";',
             f'PRODUCT_NAME = "$(TARGET_NAME)";\n'
-            f'\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "{profile}";',
+            f'\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "{profile}";\n'
+            f'\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n'
+            f'\t\t\t\t"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";',
             1,
         )
         if f'PROVISIONING_PROFILE_SPECIFIER = "{profile}";' not in block:
