@@ -1,0 +1,1 @@
+Zwischengespeicherte Rollerfunktionen und Firmware-Informationen bleiben bei fehlgeschlagenen Bluetooth-Abfragen erhalten, sodass unterstützte Dashboard-Aktionen verfügbar bleiben. Zudem kommen eine Routenplanung mit mehreren Zwischenstopps und ein Android-Startbildschirm-Widget für die geschätzte Reichweite hinzu.

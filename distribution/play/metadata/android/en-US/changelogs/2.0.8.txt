@@ -1,0 +1,1 @@
+Cached scooter capabilities and firmware identity are now preserved when Bluetooth probes fail, keeping supported dashboard actions available. This release also adds a multi-stop route planner with stop reordering and an Android home-screen widget for estimated range.
