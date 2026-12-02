@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -372,6 +374,98 @@ void main() {
           .first);
       expect(fade.opacity, 1, reason: light);
     }
+  });
+
+  testWidgets('with reduced motion each page still gets its full time', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final data = _data();
+    final title = buildRecapPages(data).first.duration!;
+    await _pump(tester, data);
+    await tester.pump(title * 0.5);
+    expect(find.text('Your 2026'), findsOneWidget, reason: 'not cut to 5 % of its duration');
+    await tester.pump(title * 0.6);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Your 2026'), findsNothing);
+  });
+
+  testWidgets('screen readers get previous, next and a pause that stays', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final handle = tester.ensureSemantics();
+    await _pump(tester, _data());
+    expect(find.byTooltip('Previous page'), findsOneWidget);
+    for (final action in ['Pause', 'Next page']) {
+      expect(
+          tester.getSemantics(find.byTooltip(action)), isSemantics(tooltip: action, isButton: true, hasTapAction: true),
+          reason: action);
+    }
+    expect(tester.getSemantics(find.byTooltip('Previous page')),
+        isSemantics(tooltip: 'Previous page', isButton: true, hasTapAction: false),
+        reason: 'nothing before the first page');
+
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pump();
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Your 2026'), findsOneWidget, reason: 'paused until resumed');
+
+    await tester.tap(find.byTooltip('Next page'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('You unlocked your scooter'), findsOneWidget);
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('You unlocked your scooter'), findsOneWidget, reason: 'still paused on the next page');
+
+    await tester.tap(find.byTooltip('Previous page'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Your 2026'), findsOneWidget);
+    await tester.tap(find.byTooltip('Resume'));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Your 2026'), findsNothing, reason: 'plays on after resuming');
+    handle.dispose();
+  });
+
+  testWidgets('without a screen reader the extra buttons stay hidden', (tester) async {
+    await _pump(tester, _data());
+    expect(find.byTooltip('Pause'), findsNothing);
+    expect(find.byTooltip('Next page'), findsNothing);
+  });
+
+  testWidgets('the recap can be closed while it is still loading', (tester) async {
+    final never = Completer<RecapData>();
+    await tester.pumpWidget(MaterialApp(
+      theme: unustasisLightTheme(),
+      localizationsDelegates: [
+        FlutterI18nDelegate(
+            translationLoader: InlineFileTranslationLoader(basePath: 'assets/i18n', forcedLocale: const Locale('en'))),
+      ],
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            fullscreenDialog: true,
+            builder: (_) => RecapScreen(load: (_) => never.future),
+          )),
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('open'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Counting your rides…'), findsOneWidget);
+    await tester.tap(find.byType(CloseButton));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(RecapScreen), findsNothing);
   });
 
   testWidgets('the outro closes the recap', (tester) async {

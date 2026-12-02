@@ -45,6 +45,9 @@ class _RecapScreenState extends State<RecapScreen> {
           final cs = Theme.of(context).colorScheme;
           return Scaffold(
             backgroundColor: cs.surface,
+            // The route is a fullscreen dialog, which has no back swipe on iOS:
+            // without this close button a failed or stuck load is a dead end.
+            appBar: AppBar(backgroundColor: cs.surface, surfaceTintColor: Colors.transparent, elevation: 0),
             body: Center(
               child: snapshot.hasError
                   ? Padding(
@@ -74,9 +77,16 @@ class RecapStory extends StatefulWidget {
 
 class _RecapStoryState extends State<RecapStory> with SingleTickerProviderStateMixin {
   late final List<RecapPageSpec> _pages = buildRecapPages(widget.data);
-  late final AnimationController _progress = AnimationController(vsync: this)..addStatusListener(_onStatus);
+  // The story clock, not a decoration: with reduced motion the default
+  // behavior would run each page in 5 % of its time.
+  late final AnimationController _progress =
+      AnimationController(vsync: this, animationBehavior: AnimationBehavior.preserve)..addStatusListener(_onStatus);
   int _index = 0;
   bool _forward = true;
+
+  /// Paused with the pause button (screen readers), until resumed with it.
+  /// Holding the screen only pauses while held.
+  bool _userPaused = false;
 
   late final RecapControls _controls =
       RecapControls(pause: _pause, resume: _resume, restart: () => _go(0), progress: _progress);
@@ -105,7 +115,7 @@ class _RecapStoryState extends State<RecapStory> with SingleTickerProviderStateM
     _progress.value = 0;
     if (duration != null) {
       _progress.duration = duration;
-      _progress.forward();
+      if (!_userPaused) _progress.forward();
     }
   }
 
@@ -125,7 +135,12 @@ class _RecapStoryState extends State<RecapStory> with SingleTickerProviderStateM
   void _pause() => _progress.stop();
 
   void _resume() {
-    if (_pages[_index].duration != null && !_progress.isCompleted) _progress.forward();
+    if (!_userPaused && _pages[_index].duration != null && !_progress.isCompleted) _progress.forward();
+  }
+
+  void _togglePause() {
+    setState(() => _userPaused = !_userPaused);
+    _userPaused ? _pause() : _resume();
   }
 
   @override
@@ -148,6 +163,10 @@ class _RecapStoryState extends State<RecapStory> with SingleTickerProviderStateM
           color: theme.colorScheme.surface,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            // Screen readers get the labeled buttons in the top bar instead: a
+            // semantic tap has no position, and a semantic long press would
+            // pause and resume at once.
+            excludeFromSemantics: true,
             onTapUp: (details) => details.globalPosition.dx < width * 0.3 ? _go(_index - 1) : _go(_index + 1),
             onLongPressStart: (_) => _pause(),
             onLongPressEnd: (_) => _resume(),
@@ -183,6 +202,26 @@ class _RecapStoryState extends State<RecapStory> with SingleTickerProviderStateM
                     child: Row(children: [
                       Expanded(child: _ProgressBars(_pages.length, _index, _progress)),
                       const SizedBox(width: 4),
+                      if (MediaQuery.accessibleNavigationOf(context)) ...[
+                        IconButton(
+                          tooltip: rt(context, 'recap_previous'),
+                          color: theme.colorScheme.onSurface,
+                          icon: const Icon(Icons.skip_previous_rounded),
+                          onPressed: _index > 0 ? () => _go(_index - 1) : null,
+                        ),
+                        IconButton(
+                          tooltip: rt(context, _userPaused ? 'recap_resume' : 'recap_pause'),
+                          color: theme.colorScheme.onSurface,
+                          icon: Icon(_userPaused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+                          onPressed: _togglePause,
+                        ),
+                        IconButton(
+                          tooltip: rt(context, 'recap_next'),
+                          color: theme.colorScheme.onSurface,
+                          icon: const Icon(Icons.skip_next_rounded),
+                          onPressed: _index < _pages.length - 1 ? () => _go(_index + 1) : null,
+                        ),
+                      ],
                       Builder(
                         builder: (context) => IconButton(
                           tooltip: rt(context, 'recap_close'),
