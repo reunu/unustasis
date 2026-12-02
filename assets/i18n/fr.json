@@ -617,7 +617,7 @@
     "settings_scooter_auto_connect": "Se connecter automatiquement à ce scooter",
     "settings_scooter_auto_connect_description": "Se connecter automatiquement à ce scooter lorsqu'il est à portée.",
     "recap_entry_title": "Votre année {year} sur deux roues",
-    "recap_entry_subtitle": "Votre bilan de l'année est prêt. Jetez-y un œil !",
+    "recap_entry_subtitle": "Votre bilan de l'année est prêt !",
     "recap_loading": "Nous comptons vos trajets…",
     "recap_error": "Un problème est survenu lors de la préparation de votre année.",
     "recap_close": "Fermer",

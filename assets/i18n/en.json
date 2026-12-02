@@ -675,7 +675,7 @@
     "settings_scooter_auto_connect": "Auto-connect to this scooter",
     "settings_scooter_auto_connect_description": "Automatically connect to this scooter when it is in range.",
     "recap_entry_title": "Your {year} on two wheels",
-    "recap_entry_subtitle": "Your year in review is ready. Take a look!",
+    "recap_entry_subtitle": "Your year in review is ready!",
     "recap_loading": "Counting your rides…",
     "recap_error": "Something went wrong while putting your year together.",
     "recap_close": "Close",
