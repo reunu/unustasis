@@ -37,6 +37,7 @@ import 'package:unustasis/ui/widgets/snowfall.dart';
 import 'package:unustasis/ui/widgets/clouds.dart';
 import 'package:unustasis/ui/widgets/grassscape.dart';
 import 'package:unustasis/ui/widgets/wide_layout.dart';
+import 'package:unustasis/ui/widgets/recap_entry.dart';
 import 'package:unustasis/ui/screens/navigation_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -365,6 +366,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
+                                      const RecapDot(),
                                       const SizedBox(width: 16),
                                       const Icon(
                                         Icons.arrow_forward_ios_rounded,

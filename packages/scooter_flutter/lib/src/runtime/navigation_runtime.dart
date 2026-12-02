@@ -15,6 +15,7 @@ class NavigationRuntime {
     required this.savePending,
     required this.changed,
     required this.failed,
+    this.dispatched,
     NavigationDestination Function(Map<String, dynamic>)? decodeDestination,
   }) : _decode = decodeDestination ?? NavigationDestination.fromJson;
 
@@ -22,6 +23,11 @@ class NavigationRuntime {
   final Future<void> Function(String?) savePending;
   final void Function() changed;
   final void Function(Object, StackTrace) failed;
+
+  /// A destination or route stop the scooter accepted, for the activity log.
+  /// Reorders re-send known stops and are not reported.
+  final void Function(String scooterId, NavigationDestination destination,
+      NavigationDispatch via)? dispatched;
   final NavigationDestination Function(Map<String, dynamic>) _decode;
   SessionConnection? _connection;
   CharacteristicRepository? _repository;
@@ -116,6 +122,17 @@ class NavigationRuntime {
     return _NavigationTarget(connection, repository);
   }
 
+  void _report(_NavigationTarget target, NavigationDestination destination,
+      NavigationDispatch via) {
+    final report = dispatched;
+    if (report == null) return;
+    try {
+      report(target.connection.id, destination.copy(), via);
+    } catch (error, stack) {
+      failed(error, stack);
+    }
+  }
+
   bool _current(_NavigationTarget target) =>
       !_disposed &&
       identical(_connection, target.connection) &&
@@ -145,6 +162,7 @@ class NavigationRuntime {
           target.connection.device, target.repository, destination,
           isCurrent: current);
       if (!current()) return;
+      _report(target, destination, NavigationDispatch.queued);
       _publishActive(destination);
       // Listener publication may synchronously submit another request.
       if (!current()) return;
@@ -177,6 +195,12 @@ class NavigationRuntime {
     }
     _check(target);
     if (!current()) return;
+    _report(
+        target,
+        snapshot,
+        favorite
+            ? NavigationDispatch.favorite
+            : NavigationDispatch.destination);
     _publishActive(snapshot);
     // This request invalidated any older pending dispatch. On success it also
     // owns retiring that pending destination, otherwise it would replay later.
@@ -275,6 +299,7 @@ class NavigationRuntime {
         target.connection.device, target.repository, stop.copy(),
         isCurrent: () => _current(target));
     _check(target);
+    _report(target, stop, NavigationDispatch.routeStop);
     await _readPlan(target);
   }
 

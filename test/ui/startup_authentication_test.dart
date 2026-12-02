@@ -4,6 +4,7 @@ import 'package:easy_dynamic_theme/easy_dynamic_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
+import '../support/inline_asset_bundle.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -76,7 +77,7 @@ void main() {
         value: service,
         child: EasyDynamicThemeWidget(child: MaterialApp(
           navigatorKey: nav,
-          localizationsDelegates: [FlutterI18nDelegate(translationLoader: FileTranslationLoader(
+          localizationsDelegates: [FlutterI18nDelegate(translationLoader: InlineFileTranslationLoader(
             basePath: 'assets/i18n', fallbackFile: 'en', forcedLocale: const Locale('en')))],
           home: const HomeScreen(),
         )),

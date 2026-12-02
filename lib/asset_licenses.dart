@@ -1,0 +1,15 @@
+import 'package:flutter/foundation.dart';
+
+/// Credits for bundled third-party artwork, shown on the app's license page.
+void configureAssetLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    yield const LicenseEntryWithLineBreaks(
+      ['Librescoot dashboard visuals'],
+      'Boot logo, boot animation and dashboard screenshots from https://librescoot.org/\n'
+      '© Librescoot contributors. Licensed under Creative Commons '
+      'Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0).\n'
+      'https://librescoot.org/license/\n'
+      'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+    );
+  });
+}

@@ -46,12 +46,16 @@ List<String> schoolNames = [
 ];
 
 class NavDestination extends NavigationDestination {
-  NavDestination({required super.location, super.name, super.id, super.type}) {
+  NavDestination({required super.location, super.name, super.id, super.type, super.nameInferred}) {
     type ??= name != null ? inferTypeFromName(name!) : null;
   }
 
   factory NavDestination.fromDestination(NavigationDestination destination) => NavDestination(
-      location: destination.location, name: destination.name, id: destination.id, type: destination.type);
+      location: destination.location,
+      name: destination.name,
+      id: destination.id,
+      type: destination.type,
+      nameInferred: destination.nameInferred);
 
   SpecialDestinationType? inferTypeFromName(String name) {
     if (homeNames.any((keyword) => name.toLowerCase().contains(keyword))) {
@@ -67,9 +71,13 @@ class NavDestination extends NavigationDestination {
   factory NavDestination.fromJson(Map<String, dynamic> map) =>
       NavDestination.fromDestination(NavigationDestination.fromJson(map));
 
+  /// Fills a missing name from the coordinates, for display. The looked-up
+  /// name (and any type guessed from it) is marked [nameInferred], so it is
+  /// never taken for one the rider gave.
   Future<NavDestination> ensureNamed() async {
     if (name != null) return this;
     name = await GeoHelper.nameFromCoordinates(location);
+    nameInferred = true;
     type ??= inferTypeFromName(name!);
     return this;
   }

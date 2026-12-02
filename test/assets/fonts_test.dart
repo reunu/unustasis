@@ -13,6 +13,7 @@ import 'package:unustasis/fonts.dart';
 const _fontHashes = {
   'assets/fonts/Nunito-Regular.ttf': '6f96017e762896b4cf3c2db345d41d7a72a3720a95698c3cd47020bf433db435',
   'assets/fonts/KodeMono-Regular.ttf': '6261ece2db7c0ce519f62a9cba501e50b3eed789c91436a955e4bc4a37ee3e3e',
+  'assets/fonts/Abel-Regular.ttf': '8809dcad25318225052f88333e208c5aad4adcb7b2c934c135735ec19aa410b4',
 };
 
 List<TextStyle> _styles(TextTheme theme) => [
@@ -68,7 +69,7 @@ void main() {
   test('every text style resolves to a declared bundled family', () async {
     final fonts = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List<dynamic>;
     final families = fonts.map((entry) => (entry as Map<String, dynamic>)['family']).toSet();
-    expect(families, containsAll(['icomoon', 'Nunito', 'KodeMono']));
+    expect(families, containsAll(['icomoon', 'Nunito', 'KodeMono', 'Abel']));
 
     for (final brightness in Brightness.values) {
       final textTheme = ThemeData(brightness: brightness).textTheme.apply(fontFamily: 'Nunito');
@@ -109,13 +110,18 @@ void main() {
       }
 
       final licenses = await LicenseRegistry.licenses.toList();
-      for (final family in ['Nunito', 'Kode Mono']) {
+      const holders = {
+        'Nunito': 'The Nunito Project Authors',
+        'Kode Mono': 'The Kode Mono Project Authors',
+        'Abel': 'Matthew Desmond',
+      };
+      for (final MapEntry(key: family, value: holder) in holders.entries) {
         final license = licenses.singleWhere(
           (entry) => entry.packages.contains(family),
         );
         final text = license.paragraphs.map((p) => p.text).join('\n');
         expect(text, contains('SIL OPEN FONT LICENSE Version 1.1'));
-        expect(text, contains('The $family Project Authors'));
+        expect(text, contains(holder));
       }
 
       tester.view.physicalSize = const Size(1000, 1400);

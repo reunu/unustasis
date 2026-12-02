@@ -101,6 +101,15 @@ class ScooterTelemetry {
   bool _current(SessionConnection connection) =>
       identical(_connection, connection) && connection.isCurrent;
 
+  /// A check that stays true only while the connection current at this call
+  /// is still the current one. A reconnect, even to the same scooter, makes it
+  /// false, so values cached by the new connection are never taken for this
+  /// one's.
+  bool Function() connectionGuard() {
+    final connection = _connection;
+    return () => connection != null && _current(connection);
+  }
+
   void _notify(SessionConnection connection) {
     if (!_current(connection)) return;
     _revision++;
@@ -184,6 +193,20 @@ class ScooterTelemetry {
       return;
     }
     identity.refreshOdometer(repository,
+        onUpdate: () => _notify(connection),
+        isCurrent: () => _current(connection));
+  }
+
+  /// Reads the odometer now, for logging it with an event. Null when not
+  /// connected, when the scooter has no odometer characteristic, or when the
+  /// read fails.
+  Future<int?> readOdometer() async {
+    final connection = _connection;
+    final repository = _repository;
+    if (connection == null || repository == null || !_current(connection)) {
+      return null;
+    }
+    return identity.readOdometerNow(repository,
         onUpdate: () => _notify(connection),
         isCurrent: () => _current(connection));
   }

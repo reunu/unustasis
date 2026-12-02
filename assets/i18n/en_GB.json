@@ -10,5 +10,10 @@
     "settings_scope_scooter_only": "Applies to {name} only",
     "settings_scooter_auto_connect": "Auto-connect to this scooter",
     "settings_battery_optimization": "Ignore battery optimisation",
-    "stats_settings_section_scooter": "Scooter"
+    "stats_settings_section_scooter": "Scooter",
+    "recap_hour_title": "Your favourite time to ride",
+    "recap_chip_top_hour": "favourite hour",
+    "recap_summary_hour": "favourite hour",
+    "recap_date_short": "{day} {month}",
+    "recap_date_long": "{weekday} {day} {month}"
 }
