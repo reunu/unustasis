@@ -221,6 +221,26 @@ void main() {
         ['A:unknown', 'B:scooter', 'A:scooter']);
   });
 
+  test('skipIfLoggedWithin keeps genuine repeats seen on the scooter',
+      () async {
+    final t = DateTime.utc(2027, 6, 1, 8);
+    const window = Duration(seconds: 30);
+    Future<void> seat(Duration after) => store.logEvent(
+        eventType: EventType.openSeat,
+        scooterId: 'A',
+        source: EventSource.scooter,
+        timestamp: t.add(after),
+        skipIfLoggedWithin: window);
+    await seat(Duration.zero);
+    // The same opening, observed by the other isolate a moment later.
+    await seat(const Duration(seconds: 1));
+    // Closed and opened again: a second, real opening.
+    await seat(const Duration(seconds: 12));
+    await store.pendingWrites;
+    final entries = await store.getEventLogs();
+    expect(entries.map((e) => e.timestamp.difference(t).inSeconds), [0, 12]);
+  });
+
   test('navigation destinations are stored with the entry', () async {
     await store.logEvent(
         eventType: EventType.navigate,
