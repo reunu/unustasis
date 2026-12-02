@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:scooter_core/telemetry.dart';
 import 'package:logging/logging.dart';
@@ -90,17 +92,30 @@ class FirmwareIdentity {
     required VoidCallback onUpdate,
     bool Function()? isCurrent,
   }) {
+    unawaited(readOdometerNow(chars, onUpdate: onUpdate, isCurrent: isCurrent));
+  }
+
+  /// One odometer read. Completes with the metres read, or null when the read
+  /// failed or the connection changed meanwhile.
+  Future<int?> readOdometerNow(
+    CharacteristicRepository chars, {
+    required VoidCallback onUpdate,
+    bool Function()? isCurrent,
+  }) async {
     final characteristic = chars.odometerCharacteristic;
-    if (characteristic == null) return;
+    if (characteristic == null) return null;
 
     _log.info('Reading odometer');
-    readOdometer(characteristic, (meters) {
+    int? result;
+    await readOdometer(characteristic, (meters) {
       // A read that starts on one connection can finish after a reconnect;
       // without the guard it would publish stale metres onto the new scooter.
       if (isCurrent?.call() == false) return;
       odometerMeters = meters;
+      result = meters;
       onUpdate();
     });
+    return result;
   }
 
   /// One characteristic read. Failure or an empty value leaves [imxVersion]

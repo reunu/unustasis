@@ -35,6 +35,7 @@ import '../service/scooter_storage.dart';
 import '../service/ble_commands.dart' as commands;
 import '../service/ble_scanner.dart';
 import '../service/user_settings.dart';
+import '../service/activity_recorder.dart';
 
 export 'package:scooter_flutter/scooter_actions.dart'
     show ActionPollingTimer, keylessCooldownSeconds, handlebarCheckSeconds, wakeAndUnlockTimeout;
@@ -94,6 +95,7 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
   String? updateTargetName;
   late final NavigationRuntime navigation;
   late final ScooterActions actions;
+  late final ScooterSideActivity _scooterSideActivity = ScooterSideActivity(emit: _logScooterSideAction);
   final _actionWarnings = StreamController<HandlebarWarning>.broadcast(sync: true);
   Stream<HandlebarWarning> get actionWarnings => _actionWarnings.stream;
   bool get autoUnlockCoolingDown => actions.coolingDown;
@@ -211,6 +213,8 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
       decodeDestination: NavDestination.fromJson,
       changed: notifyListeners,
       failed: (error, stack) => log.warning('Pending navigation dispatch failed', error, stack),
+      dispatched: (scooterId, destination, via) => logNavigationEvent(scooterId, destination, via,
+          favorites: savedScooters[scooterId]?.cachedDestinations ?? const <NavDestination>[]),
     );
     runtime = ScooterRuntime<SavedScooter>(
         session: _session,
@@ -240,6 +244,72 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
   }
 
   Future<SavedScooter?> getMostRecentScooter() => runtime.getMostRecentScooter();
+
+  // --- Activity log readings ------------------------------------------------
+
+  /// Scooter readings logged with a lock or unlock, for the yearly recap.
+  /// Reading starts right away so the values belong to the event. Null for
+  /// other events, or once the phone is on another scooter.
+  Future<EventReadings?>? _readingsFor(EventType kind, String scooterId) {
+    if (kind != EventType.lock && kind != EventType.unlock) return null;
+    if (currentScooterId != scooterId) return null;
+    final firmware = _telemetry.identity;
+    final cycles1 = _telemetry.battery.primaryCycles;
+    final cycles2 = _telemetry.battery.secondaryCycles;
+    final nrf = kind == EventType.unlock ? firmware.nrfVersion : null;
+    final system = kind == EventType.unlock ? firmware.imxVersion : null;
+    // The trip counter is only worth an extended command at the end of a ride.
+    final wantsTrip = kind == EventType.lock && firmware.supportsTripCounter == true;
+    bool same() => currentScooterId == scooterId;
+    // Both reads run at once; handlers are attached now so a failure while the
+    // other is still pending is never an unhandled error.
+    final odometer =
+        _telemetry.readOdometer().timeout(const Duration(seconds: 3), onTimeout: () => null).catchError((Object e) {
+      log.fine('Odometer not logged: $e');
+      return null;
+    });
+    final trip = wantsTrip
+        ? refreshTripCounter().timeout(const Duration(seconds: 5), onTimeout: () => null).catchError((Object e) {
+            log.fine('Trip counter not logged: $e');
+            return null;
+          })
+        : Future<TripCounterSnapshot?>.value();
+    return () async {
+      var meters = await odometer;
+      var counter = await trip;
+      if (same()) {
+        meters ??= firmware.odometerMeters;
+        if (wantsTrip) counter ??= _telemetry.tripCounter;
+      }
+      return EventReadings(
+        odometerMeters: meters != null && meters > 0 ? meters : null,
+        cycles1: cycles1,
+        cycles2: cycles2,
+        nrfVersion: nrf,
+        systemVersion: system,
+        trip: counter == null
+            ? null
+            : LoggedTrip(
+                meters: counter.distanceMeters, seconds: counter.ridingSeconds, resetAt: counter.lastReset?.dateTime),
+      );
+    }();
+  }
+
+  void _logScooterSideAction(String scooterId, EventType kind, DateTime at) {
+    final here = currentScooterId == scooterId;
+    log.info('Logging ${kind.name} done on the scooter');
+    StatisticsHelper().logEvent(
+      eventType: kind,
+      scooterId: scooterId,
+      source: EventSource.scooter,
+      timestamp: at,
+      soc1: here ? _telemetry.battery.primarySOC : null,
+      soc2: here ? _telemetry.battery.secondarySOC : null,
+      readings: _readingsFor(kind, scooterId),
+      // Another isolate may have logged the same action from the app.
+      skipIfLoggedWithin: const Duration(seconds: 30),
+    );
+  }
 
   void updateScooterPing(String id) async {
     store.updatePing(id);
@@ -1015,6 +1085,7 @@ class _ServiceTelemetryEffects implements ScooterTelemetryEffects {
     if (saved != null && trip != null && !_sameTripCounter(saved.cachedTripCounter, trip)) {
       saved.cacheTripCounter(trip);
     }
+    service._scooterSideActivity.observe(snapshot);
     service._telemetryChanged();
     service.actions.telemetryChanged();
   }
@@ -1043,7 +1114,11 @@ class _ServiceActionEffects implements ScooterActionEffects {
   _ServiceActionEffects(this.service);
   final ScooterService service;
   @override
-  void acknowledged(ActionEvent event) => acknowledgeAppAction(event);
+  void acknowledged(ActionEvent event) {
+    service._scooterSideActivity.appAction(event.scooterId, event.kind);
+    acknowledgeAppAction(event, readings: service._readingsFor(event.kind, event.scooterId));
+  }
+
   @override
   void handlebarWarning(HandlebarWarning warning) {
     service.log.warning(
@@ -1087,7 +1162,7 @@ class _ServiceActionEffects implements ScooterActionEffects {
   void failed(Object error, StackTrace stack) => service.log.warning('Action effect failed', error, stack);
 }
 
-void acknowledgeAppAction(ActionEvent event) {
+void acknowledgeAppAction(ActionEvent event, {Future<EventReadings?>? readings}) {
   if (event.kind == EventType.lock || event.kind == EventType.unlock) HapticFeedback.heavyImpact();
   StatisticsHelper().logEvent(
       eventType: event.kind,
@@ -1095,5 +1170,6 @@ void acknowledgeAppAction(ActionEvent event) {
       source: event.source,
       soc1: event.primarySOC,
       soc2: event.secondarySOC,
+      readings: readings,
       location: event.location == null ? null : LatLng(event.location!.latitude, event.location!.longitude));
 }

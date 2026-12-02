@@ -12,8 +12,14 @@ class Clouds extends StatefulWidget {
   /// Optional background color for the sky. If null, transparent.
   final Color? backgroundColor;
 
+  /// Drift speed multiplier (1 = the home screen's pace).
+  final double speed;
+
+  /// Whether the clouds drift at all; when false they hold their positions.
+  final bool animate;
+
   // Single-purpose widget: fixed number of clouds.
-  const Clouds({super.key, this.backgroundColor});
+  const Clouds({super.key, this.backgroundColor, this.speed = 1, this.animate = true});
 
   @override
   State<Clouds> createState() => _CloudsState();
@@ -36,9 +42,8 @@ class _CloudsState extends State<Clouds> with SingleTickerProviderStateMixin {
 
     // Single long-running controller. Individual clouds will use different
     // speed multipliers to achieve varied motion.
-    _ctrl = AnimationController(vsync: this, duration: const Duration(seconds: 60))
-      ..addListener(() => setState(() {}))
-      ..repeat();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(seconds: 60))..addListener(() => setState(() {}));
+    if (widget.animate) _ctrl.repeat();
 
     const count = 7;
     _clouds = List.generate(count, (i) => _makeCloud(i, count));
@@ -86,6 +91,13 @@ class _CloudsState extends State<Clouds> with SingleTickerProviderStateMixin {
   }
 
   @override
+  void didUpdateWidget(covariant Clouds oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.animate && !_ctrl.isAnimating) _ctrl.repeat();
+    if (!widget.animate && _ctrl.isAnimating) _ctrl.stop();
+  }
+
+  @override
   void dispose() {
     _ctrl.dispose();
     super.dispose();
@@ -120,7 +132,7 @@ class _CloudsState extends State<Clouds> with SingleTickerProviderStateMixin {
     final t = _ctrl.value;
 
     // compute x as fraction of width (wraps around)
-    final frac = (cloud.offset + t * cloud.speed) % 1.0;
+    final frac = (cloud.offset + t * cloud.speed * widget.speed) % 1.0;
 
     // map frac so clouds move left->right and fully disappear off-screen
     final x = frac * (width + baseWidth) - baseWidth;

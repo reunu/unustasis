@@ -10,6 +10,21 @@ enum SpecialDestinationType {
   school,
 }
 
+/// How a destination reached the scooter's navigation.
+enum NavigationDispatch {
+  /// Sent as coordinates right away (search result, map pick, shared link).
+  destination,
+
+  /// Started from a favorite saved on the scooter.
+  favorite,
+
+  /// Picked while offline and sent once the scooter was reachable.
+  queued,
+
+  /// Appended to a multi-stop route plan.
+  routeStop,
+}
+
 /// Wire/storage value only. Name inference and geocoding belong to app adapters.
 class NavigationDestination {
   LatLng location;

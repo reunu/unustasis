@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:unustasis/domain/saved_scooter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unustasis/domain/statistics_helper.dart';
 import 'package:unustasis/flutter/blue_plus_mockable.dart';
 import 'package:unustasis/infrastructure/characteristic_repository.dart';
 import 'package:unustasis/scooter_service.dart';
@@ -275,11 +277,24 @@ class _Service extends ScooterService {
   }
 }
 
+// ignore: must_be_immutable
+class _LogPreferences extends Fake implements SharedPreferencesAsync {
+  List<String> logs = [];
+  @override
+  Future<List<String>?> getStringList(String key) async => logs.toList();
+  @override
+  Future<void> setStringList(String key, List<String> value) async => logs = value.toList();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     SharedPreferencesAsyncPlatform.instance = _NavigationPreferences();
     FlutterBackgroundServicePlatform.instance = RecordingBackgroundService();
+    // Accepted destinations are now logged; there is no geolocator plugin here.
+    StatisticsHelper()
+      ..locationPermission = false
+      ..prefs = _LogPreferences();
   });
   for (final transition in ['new request', 'replacement', 'same-ID', 'disconnect']) {
     test('pending navigation rejects old ACK after $transition', () async {

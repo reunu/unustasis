@@ -579,6 +579,25 @@ void main() {
     expect(h.telemetry.identity.odometerMeters, isNull);
   });
 
+  test('readOdometer returns a fresh reading only for the current connection',
+      () async {
+    final h = _Harness(optional: false);
+    addTearDown(h.dispose);
+    final r = await h.connect('A');
+    r['odometer'].reads.single.complete([1, 2, 0, 0, 99]);
+    await _flush();
+    final fresh = h.telemetry.readOdometer();
+    r['odometer'].reads.last.complete([0x10, 0x27, 0, 0]);
+    expect(await fresh, 10000);
+    expect(h.telemetry.identity.odometerMeters, 10000);
+    final stale = h.telemetry.readOdometer();
+    await h.connect('B');
+    r['odometer'].reads.last.complete([88, 0, 0, 0]);
+    expect(await stale, isNull);
+    h.telemetry.invalidate();
+    expect(await h.telemetry.readOdometer(), isNull);
+  });
+
   test('seed retains non-protection cache and two cached capabilities',
       () async {
     final h = _Harness();

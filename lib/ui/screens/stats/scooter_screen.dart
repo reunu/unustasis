@@ -17,6 +17,7 @@ import 'package:unustasis/domain/scooter_state.dart';
 import 'package:unustasis/geo_helper.dart';
 import 'package:unustasis/scooter_service.dart';
 import 'package:unustasis/ui/dialogs/color_picker_dialog.dart';
+import 'package:unustasis/ui/widgets/recap_entry.dart';
 import 'package:unustasis/ui/widgets/wide_layout.dart';
 
 class ScooterScreen extends StatefulWidget {
@@ -152,6 +153,7 @@ class _ScooterScreenState extends State<ScooterScreen> {
           ),
           shrinkWrap: true,
           children: [
+            const RecapEntryCard(),
             ...scooters.map((scooter) {
               final bool connected =
                   (scooter.id == scooterService.currentScooterId && scooterService.state != ScooterState.disconnected);

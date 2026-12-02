@@ -188,6 +188,20 @@ class ScooterTelemetry {
         isCurrent: () => _current(connection));
   }
 
+  /// Reads the odometer now, for logging it with an event. Null when not
+  /// connected, when the scooter has no odometer characteristic, or when the
+  /// read fails.
+  Future<int?> readOdometer() async {
+    final connection = _connection;
+    final repository = _repository;
+    if (connection == null || repository == null || !_current(connection)) {
+      return null;
+    }
+    return identity.readOdometerNow(repository,
+        onUpdate: () => _notify(connection),
+        isCurrent: () => _current(connection));
+  }
+
   Future<TripCounterSnapshot?> refreshTripCounter() async {
     final connection = _connection;
     final repository = _repository;

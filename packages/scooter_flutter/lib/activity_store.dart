@@ -42,7 +42,17 @@ class ActivityStore {
     int? soc1,
     int? soc2,
     LatLng? location,
+    Future<EventReadings?>? readings,
+    LoggedDestination? destination,
+    Duration? skipIfLoggedWithin,
   }) async {
+    // Fixed now, so readings that take a moment don't shift the event.
+    final at = timestamp ?? DateTime.now();
+    // Readings start before the queue reaches this entry, so they describe the
+    // moment of the event. A failed read only drops the readings; it must not
+    // poison the queue. Callers report their own read failures.
+    final pendingReadings =
+        readings?.then<EventReadings?>((r) => r, onError: (Object _) => null);
     _writeQueue = _writeQueue.then((_) async {
       if (!await isEventLoggingEnabled()) return;
       locationPermission ??= await checkLocationPermission();
@@ -53,20 +63,50 @@ class ActivityStore {
           locationFailed(e);
         }
       }
+      final read = await pendingReadings;
       // inferring optional parameters
       List<String> logs = await prefs.getStringList(_eventLogsKey) ?? [];
+      if (skipIfLoggedWithin != null &&
+          _loggedRecently(logs, eventType, scooterId, at, skipIfLoggedWithin)) {
+        return;
+      }
       LogEntry entry = LogEntry(
-        timestamp: timestamp ?? DateTime.now(),
+        timestamp: at,
         eventType: eventType,
         source: source ?? EventSource.unknown,
         scooterId: scooterId,
         soc1: soc1,
         soc2: soc2,
         location: location,
+        odometerMeters: read?.odometerMeters,
+        cycles1: read?.cycles1,
+        cycles2: read?.cycles2,
+        nrfVersion: read?.nrfVersion,
+        systemVersion: read?.systemVersion,
+        trip: read?.trip,
+        destination: destination,
       );
       logs.add(entry.toJsonString());
       await prefs.setStringList(_eventLogsKey, logs);
     });
+  }
+
+  /// Whether the same kind of event for the same scooter is already among the
+  /// latest entries, close to [at]. Guards events observed on the scooter
+  /// against one the app (or another isolate) logged for the same action.
+  static bool _loggedRecently(List<String> logs, EventType type,
+      String scooterId, DateTime at, Duration window) {
+    for (final raw in logs.reversed.take(20)) {
+      try {
+        final e = LogEntry.fromJsonString(raw);
+        if (e.eventType == type &&
+            e.scooterId == scooterId &&
+            e.timestamp.difference(at).abs() <= window) {
+          return true;
+        }
+      } catch (_) {}
+    }
+    return false;
   }
 
   Future<List<LogEntry>> getEventLogs() async {

@@ -45,9 +45,33 @@ ApnProblem? checkApn(String apn) {
   return null;
 }
 
-enum EventType { lock, unlock, openSeat, hibernate, wakeUp, unknown }
+/// Persisted by name in the activity log. New values are only ever appended,
+/// so older entries keep their meaning and older apps read new ones as
+/// [unknown].
+enum EventType {
+  lock,
+  unlock,
+  openSeat,
+  hibernate,
+  wakeUp,
+  unknown,
 
-enum EventSource { app, background, auto, unknown, tasker }
+  /// A destination or route stop was sent to the scooter's navigation.
+  navigate,
+}
+
+/// Persisted by name in the activity log; new values are only appended.
+enum EventSource {
+  app,
+  background,
+  auto,
+  unknown,
+  tasker,
+
+  /// Done on the scooter itself (keycard, key, seat button or auto-standby)
+  /// and seen through its state while the phone was connected.
+  scooter,
+}
 
 class ActionLocation {
   const ActionLocation(this.latitude, this.longitude);

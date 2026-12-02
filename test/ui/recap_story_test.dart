@@ -1,0 +1,359 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_i18n/flutter_i18n.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unustasis/domain/recap/recap_mock_data.dart';
+import 'package:unustasis/domain/recap/recap_stats.dart';
+import 'package:unustasis/domain/scooter_colors.dart';
+import 'package:unustasis/service/recap_service.dart';
+import 'package:unustasis/ui/screens/recap/recap_pages.dart';
+import 'package:unustasis/ui/screens/recap/recap_screen.dart';
+import 'package:unustasis/ui/screens/recap/recap_widgets.dart';
+import 'package:unustasis/ui/theme/app_theme.dart';
+import 'package:unustasis/ui/widgets/clouds.dart';
+import 'package:unustasis/ui/widgets/primary_button.dart';
+
+import '../support/inline_asset_bundle.dart';
+
+final _now = DateTime(2026, 12, 2, 12);
+
+RecapData _data({bool maps = false, bool librescoot = false, bool empty = false, List<int> colors = const []}) =>
+    RecapData(
+      stats: computeRecapStats(empty ? const [] : generateMockRecapLog(scooterId: 'MOCK', now: _now), now: _now),
+      scooterName: 'Rosie',
+      scooterColor: 3,
+      isLibrescoot: librescoot,
+      mapsAllowed: maps,
+      mock: true,
+      scooterColors: colors,
+    );
+
+Future<void> _pump(WidgetTester tester, RecapData data, {Size size = const Size(390, 844)}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(MaterialApp(
+    theme: unustasisLightTheme(),
+    localizationsDelegates: [
+      FlutterI18nDelegate(
+          translationLoader: InlineFileTranslationLoader(basePath: 'assets/i18n', forcedLocale: const Locale('en'))),
+    ],
+    home: RecapStory(data: data),
+  ));
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Future<void> _next(WidgetTester tester) async {
+  await tester.tapAt(const Offset(300, 420));
+  await tester.pump(const Duration(milliseconds: 600));
+  await tester.pump(const Duration(seconds: 2));
+}
+
+void main() {
+  test('pages follow the agreed flow and skip what has no data', () {
+    expect(buildRecapPages(_data(maps: true)).map((p) => p.id), [
+      'title', 'unlocks', 'days', 'home', 'places', 'farthest', 'hour', 'week', 'year', //
+      'batteries', 'co2', 'sources', 'librescoot', 'buildup', 'profile', 'summary', 'outro',
+    ]);
+    final noMaps = buildRecapPages(_data(maps: false)).map((p) => p.id);
+    expect(noMaps, isNot(contains('home')));
+    expect(noMaps, contains('librescoot'), reason: 'shown for stock firmware too');
+    expect(buildRecapPages(_data(empty: true)).map((p) => p.id), ['title', 'empty']);
+  });
+
+  testWidgets('plays every page on a phone screen without layout errors', (tester) async {
+    final data = _data();
+    final pages = buildRecapPages(data);
+    await _pump(tester, data);
+    expect(find.text('Your 2026'), findsOneWidget);
+    for (var i = 1; i < pages.length; i++) {
+      await _next(tester);
+      expect(tester.takeException(), isNull, reason: pages[i].id);
+    }
+    expect(find.text('Thanks for riding.'), findsOneWidget);
+    expect(find.text('Watch again'), findsOneWidget);
+
+    await tester.tap(find.text('Watch again'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Your 2026'), findsOneWidget);
+  });
+
+  for (final (name, size) in [('folded', Size(412, 915)), ('unfolded', Size(866, 900))]) {
+    testWidgets('the scooter fills the title page on a $name foldable', (tester) async {
+      final data = _data();
+      final pages = buildRecapPages(data);
+      await _pump(tester, data, size: size);
+      final scooter = tester.getSize(find.byType(Image).first);
+      // Like the home screen: as tall as fits, up to 55 % of the width, and
+      // well past the old fixed 320 px.
+      expect(scooter.width, lessThanOrEqualTo(size.width * 0.55 + 1));
+      expect(scooter.height, greaterThan(400));
+      for (var i = 1; i < pages.length; i++) {
+        await _next(tester);
+        expect(tester.takeException(), isNull, reason: pages[i].id);
+      }
+    });
+  }
+
+  testWidgets('pages advance on their own and stop at the summary', (tester) async {
+    await _pump(tester, _data());
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Share'), findsNothing);
+    for (var i = 0; i < 120; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Share'), findsOneWidget);
+    expect(find.text('Thanks for riding.'), findsNothing);
+  });
+
+  testWidgets('tapping the left edge goes back', (tester) async {
+    await _pump(tester, _data());
+    await _next(tester);
+    expect(find.text('You unlocked your scooter'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('You unlocked your scooter')).dx, 24, reason: 'page uses the full width');
+    await tester.tapAt(const Offset(40, 420));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Your 2026'), findsOneWidget);
+  });
+
+  testWidgets('stock firmware gets the upgrade pitch', (tester) async {
+    final data = _data(librescoot: false);
+    final pages = buildRecapPages(data);
+    await _pump(tester, data);
+    for (var i = 0; i < pages.indexWhere((p) => p.id == 'librescoot'); i++) {
+      await _next(tester);
+    }
+    expect(find.text('New year, new you?'), findsOneWidget);
+    expect(find.text('Make the switch'), findsOneWidget);
+  });
+
+  test('entry points show in the recap window only in release builds', () {
+    expect(RecapAvailability.isAvailable(now: DateTime(2026, 11, 30), debug: false), isFalse);
+    expect(RecapAvailability.isAvailable(now: DateTime(2026, 12, 1), debug: false), isTrue);
+    expect(RecapAvailability.isAvailable(now: DateTime(2027, 1, 31, 23), debug: false), isTrue);
+    expect(RecapAvailability.isAvailable(now: DateTime(2027, 2, 1), debug: false), isFalse);
+    expect(RecapAvailability.isAvailable(now: DateTime(2026, 6, 1), debug: true), isTrue);
+  });
+
+  test('battery icons always fit, however many', () {
+    const space = Size(342, 400);
+    for (final count in [1, 12, 67, 300, 2000]) {
+      final fit = BatteryGrid.layout(count, space);
+      final gap = fit.size * 0.3;
+      final rows = (count / fit.columns).ceil();
+      expect(fit.columns * fit.size + (fit.columns - 1) * gap, lessThanOrEqualTo(space.width), reason: '$count');
+      expect(rows * (fit.size + gap) - gap, lessThanOrEqualTo(space.height), reason: '$count');
+    }
+    expect(BatteryGrid.layout(1, space).size, 48);
+    expect(BatteryGrid.layout(67, space).size, greaterThan(BatteryGrid.layout(300, space).size));
+  });
+
+  double contrast(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+  }
+
+  test('every page tone keeps text readable (4.5:1)', () {
+    final tones = [
+      RecapTone.base,
+      RecapTone.inverse,
+      RecapTone.scooterInverse,
+      RecapTone.brand,
+      for (final c in scooterColors.values) RecapTone.color(c.displayColor)
+    ];
+    for (final tone in tones) {
+      for (final base in Brightness.values) {
+        final cs = tone.theme(base).colorScheme;
+        expect(contrast(cs.onSurface, cs.surface), greaterThanOrEqualTo(4.5), reason: '${cs.surface}');
+        expect(contrast(recapMutedFor(cs), cs.surface), greaterThanOrEqualTo(4.5), reason: 'muted on ${cs.surface}');
+      }
+    }
+    expect(recapBrandGreen, const Color(0xFF077953));
+    expect(contrast(Colors.white, recapBrandGreen), greaterThanOrEqualTo(4.5));
+  });
+
+  test('sections use the scooter colors, never behind the scooter itself', () {
+    Color bg(List<RecapPageSpec> pages, String id) =>
+        pages.firstWhere((p) => p.id == id).tone.theme(Brightness.light).colorScheme.surface;
+    final blue = scooterColors[6]!.displayColor;
+    final orange = scooterColors[4]!.displayColor;
+    final pages = buildRecapPages(_data(maps: true, colors: [6, 4]));
+    expect(bg(pages, 'hour'), blue);
+    expect(bg(pages, 'year'), blue);
+    expect(bg(pages, 'home'), Colors.white);
+    expect(bg(pages, 'profile'), blue);
+    expect(bg(pages, 'sources'), orange);
+    expect(bg(pages, 'librescoot'), orange);
+    expect(bg(pages, 'unlocks'), recapBrandGreen);
+    for (final id in ['title', 'librescoot', 'outro']) {
+      expect(bg(pages, id), isNot(blue), reason: id);
+    }
+    // Dark gray, not near-black, behind the scooter artwork.
+    expect(bg(pages, 'title'), recapScooterDarkGray);
+    expect(bg(pages, 'outro'), recapScooterDarkGray);
+    // White and black scooters add no tone of their own.
+    final plain = buildRecapPages(_data(maps: true, colors: [1, 0]));
+    expect(bg(plain, 'hour'), recapTheme(dark: true).colorScheme.surface);
+    expect(bg(plain, 'profile'), recapBrandGreen);
+  });
+
+  testWidgets('share card: stasis for unu bottom right, librescoot bottom left', (tester) async {
+    final base = _data();
+    final data = RecapData(
+      stats: base.stats,
+      scooterName: 'Rosie',
+      scooterColor: 3,
+      isLibrescoot: false, // main scooter is stock…
+      anyLibrescoot: true, // …but another saved scooter runs Librescoot
+      mapsAllowed: false,
+      mock: true,
+    );
+    final pages = buildRecapPages(data);
+    await _pump(tester, data);
+    for (var i = 0; i < pages.indexWhere((p) => p.id == 'summary'); i++) {
+      await _next(tester);
+    }
+    final stasis = tester.getTopRight(find.text('stasis for unu'));
+    final libre = tester.getTopLeft(find.text('librescoot'));
+    expect(libre.dx, lessThan(stasis.dx - 100));
+    expect(libre.dy, closeTo(stasis.dy, 2));
+  });
+
+  test('the Librescoot page lasts long enough to reach the screenshots', () {
+    final page = buildRecapPages(_data()).firstWhere((p) => p.id == 'librescoot');
+    expect(page.duration, const Duration(seconds: 16));
+  });
+
+  testWidgets('a short burst of unlock buttons, over well before the page ends', (tester) async {
+    Future<void> pumpRain({required bool still}) => tester.pumpWidget(MaterialApp(
+          theme: unustasisLightTheme(),
+          home: MediaQuery(
+            data: MediaQueryData(size: const Size(390, 844), disableAnimations: still),
+            child: const SizedBox(width: 390, height: 844, child: PowerButtonRain()),
+          ),
+        ));
+    List<Offset> tops() =>
+        [for (final e in find.byType(PowerButtonFace).evaluate()) tester.getTopLeft(find.byWidget(e.widget))];
+
+    await pumpRain(still: false);
+    await tester.pump(const Duration(milliseconds: 1500));
+    final early = tops();
+    expect(early.length, greaterThan(15), reason: 'falling during the burst');
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tops().first.dy, isNot(early.first.dy), reason: 'moving');
+
+    await tester.pump(PowerButtonRain.burstLength);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(PowerButtonFace), findsNothing, reason: 'all gone after the burst');
+    final unlocks = buildRecapPages(_data()).firstWhere((p) => p.id == 'unlocks');
+    expect(PowerButtonRain.burstLength, lessThan(unlocks.duration! - const Duration(seconds: 2)));
+
+    await pumpRain(still: true);
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(find.byType(PowerButtonFace), findsNothing, reason: 'reduced motion');
+  });
+
+  testWidgets('the summary offers to save the card', (tester) async {
+    final data = _data();
+    final pages = buildRecapPages(data);
+    await _pump(tester, data);
+    for (var i = 0; i < pages.indexWhere((p) => p.id == 'summary'); i++) {
+      await _next(tester);
+    }
+    expect(find.text('Save image'), findsOneWidget);
+  });
+
+  testWidgets('the CO2 page drifts the home screen clouds', (tester) async {
+    final data = _data();
+    final pages = buildRecapPages(data);
+    await _pump(tester, data);
+    for (var i = 0; i < pages.indexWhere((p) => p.id == 'co2'); i++) {
+      await _next(tester);
+    }
+    expect(find.byType(Clouds), findsOneWidget);
+    expect(find.byIcon(Icons.cloud_outlined), findsNothing);
+  });
+
+  testWidgets('recap clouds drift at double speed, and hold still with reduced motion', (tester) async {
+    Future<double> drift({required double speed, required bool animate}) async {
+      await tester.pumpWidget(MaterialApp(
+        home: SizedBox(width: 390, height: 844, child: Clouds(key: UniqueKey(), speed: speed, animate: animate)),
+      ));
+      final cloud = find.byType(Image).first;
+      final start = tester.getTopLeft(cloud).dx;
+      await tester.pump(const Duration(seconds: 2));
+      return tester.getTopLeft(cloud).dx - start;
+    }
+
+    final normal = await drift(speed: 1, animate: true);
+    final doubled = await drift(speed: 2, animate: true);
+    expect(normal, greaterThan(0));
+    expect(doubled, closeTo(normal * 2, 1));
+    expect(await drift(speed: 2, animate: false), 0);
+  });
+
+  testWidgets('clouds fade in at the start of the CO2 page and out before it ends', (tester) async {
+    final data = _data();
+    final pages = buildRecapPages(data);
+    await _pump(tester, data);
+    for (var i = 0; i < pages.indexWhere((p) => p.id == 'co2'); i++) {
+      await _next(tester);
+    }
+    double fade() =>
+        tester.widget<Opacity>(find.ancestor(of: find.byType(Clouds), matching: find.byType(Opacity)).first).opacity;
+    // _next leaves us 2.0 s into the 7 s page (the page clock starts on the frame after the tap).
+    expect(fade(), 1, reason: 'fully visible mid-page');
+    for (var i = 0; i < 45; i++) {
+      await tester.pump(const Duration(milliseconds: 100)); // to 6.5 s
+    }
+    expect(fade(), closeTo(0.5, 0.05), reason: 'fading out in the last second');
+  });
+
+  test('half-speed button burst still ends well before the unlocks page', () {
+    final unlocks = buildRecapPages(_data()).firstWhere((p) => p.id == 'unlocks');
+    expect(PowerButtonRain.fastestFall, 2.2);
+    expect(PowerButtonRain.slowestFall, 5.4);
+    expect(unlocks.duration! - PowerButtonRain.burstLength, greaterThanOrEqualTo(const Duration(seconds: 2)));
+  });
+
+  testWidgets('the outro closes the recap', (tester) async {
+    final data = _data();
+    final pages = buildRecapPages(data);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      theme: unustasisLightTheme(),
+      localizationsDelegates: [
+        FlutterI18nDelegate(
+            translationLoader: InlineFileTranslationLoader(basePath: 'assets/i18n', forcedLocale: const Locale('en'))),
+      ],
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecapStory(data: data))),
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('open'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100)); // let the route finish sliding in
+    }
+    for (var i = 1; i < pages.length; i++) {
+      await _next(tester);
+    }
+    expect(find.text('See all activity'), findsNothing);
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Close'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100)); // let the route slide out
+    }
+    expect(find.byType(RecapStory), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+  });
+}

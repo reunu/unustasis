@@ -11,5 +11,8 @@ void configureBundledFonts() {
     yield LicenseEntryWithLineBreaks([
       'Kode Mono',
     ], await rootBundle.loadString('assets/fonts/KodeMono-OFL.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'Abel',
+    ], await rootBundle.loadString('assets/fonts/Abel-OFL.txt'));
   });
 }

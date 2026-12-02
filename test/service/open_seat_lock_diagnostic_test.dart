@@ -418,6 +418,23 @@ void main() {
     expect(h.writes('A'), ['scooter:state lock']);
   });
 
+  test('lock and unlock log the odometer and battery cycles for the recap', () async {
+    final h = await ready(seatClosed: true);
+    await Future<void>.delayed(Duration.zero);
+    await h.service.unlock(checkHandlebars: false);
+    await h.service.lock(checkHandlebars: false);
+    await h.service.openSeat();
+    await StatisticsHelper().pendingWrites;
+    final entries = (StatisticsHelper().prefs as _EventPreferences).events.map(LogEntry.fromJsonString).toList();
+    expect(entries.map((e) => e.eventType), [EventType.unlock, EventType.lock, EventType.openSeat]);
+    expect(entries.map((e) => e.odometerMeters), [123, 123, null]);
+    expect(entries.map((e) => e.cycles1), [1, 1, null]);
+    expect(entries.map((e) => e.cycles2), [2, 2, null]);
+    expect(entries.map((e) => e.nrfVersion), ['test-firmware', null, null]);
+    // Stock firmware has no trip counter.
+    expect(entries.map((e) => e.trip), everyElement(isNull));
+  });
+
   for (final action in ['unlock', 'openseat', 'unknown']) {
     test('$action with open seat does not warn about locking', () async {
       final h = await ready();
