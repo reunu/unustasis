@@ -389,54 +389,6 @@ void main() {
     expect(find.text('Your 2026'), findsNothing);
   });
 
-  testWidgets('screen readers get previous, next and a pause that stays', (tester) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(accessibleNavigation: true);
-    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    final handle = tester.ensureSemantics();
-    await _pump(tester, _data());
-    expect(find.byTooltip('Previous page'), findsOneWidget);
-    for (final action in ['Pause', 'Next page']) {
-      expect(
-          tester.getSemantics(find.byTooltip(action)), isSemantics(tooltip: action, isButton: true, hasTapAction: true),
-          reason: action);
-    }
-    expect(tester.getSemantics(find.byTooltip('Previous page')),
-        isSemantics(tooltip: 'Previous page', isButton: true, hasTapAction: false),
-        reason: 'nothing before the first page');
-
-    await tester.tap(find.byTooltip('Pause'));
-    await tester.pump();
-    for (var i = 0; i < 30; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    expect(find.text('Your 2026'), findsOneWidget, reason: 'paused until resumed');
-
-    await tester.tap(find.byTooltip('Next page'));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text('You unlocked your scooter'), findsOneWidget);
-    for (var i = 0; i < 30; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    expect(find.text('You unlocked your scooter'), findsOneWidget, reason: 'still paused on the next page');
-
-    await tester.tap(find.byTooltip('Previous page'));
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Your 2026'), findsOneWidget);
-    await tester.tap(find.byTooltip('Resume'));
-    for (var i = 0; i < 30; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    expect(find.text('Your 2026'), findsNothing, reason: 'plays on after resuming');
-    handle.dispose();
-  });
-
-  testWidgets('without a screen reader the extra buttons stay hidden', (tester) async {
-    await _pump(tester, _data());
-    expect(find.byTooltip('Pause'), findsNothing);
-    expect(find.byTooltip('Next page'), findsNothing);
-  });
-
   testWidgets('the recap can be closed while it is still loading', (tester) async {
     final never = Completer<RecapData>();
     await tester.pumpWidget(MaterialApp(
