@@ -151,4 +151,56 @@ void main() {
     expect(store.locationPermission, isTrue);
     expect(other.locationPermission, isFalse);
   });
+
+  test('readings are awaited in order and keep the event timestamp', () async {
+    final odometer = Completer<EventReadings?>();
+    final at = DateTime.utc(2027, 1, 2, 3);
+    await store.logEvent(
+        eventType: EventType.lock,
+        scooterId: 'A',
+        timestamp: at,
+        readings: odometer.future);
+    await store.logEvent(eventType: EventType.openSeat, scooterId: 'A');
+    await Future<void>.delayed(Duration.zero);
+    expect(prefs.logs, isEmpty);
+    odometer.complete(const EventReadings(
+        odometerMeters: 1500,
+        cycles1: 9,
+        trip: LoggedTrip(meters: 800, seconds: 120)));
+    await store.pendingWrites;
+    final entries = await store.getEventLogs();
+    expect(
+        entries.map((e) => e.eventType), [EventType.lock, EventType.openSeat]);
+    expect(entries.first.timestamp, at);
+    expect(entries.first.odometerMeters, 1500);
+    expect(entries.first.cycles1, 9);
+    expect(entries.first.trip!.seconds, 120);
+    expect(entries.last.odometerMeters, isNull);
+  });
+
+  test('failed readings still log the event and do not poison the queue',
+      () async {
+    await store.logEvent(
+        eventType: EventType.unlock,
+        scooterId: 'A',
+        readings: Future.error(StateError('gone')));
+    await store.logEvent(eventType: EventType.lock, scooterId: 'A');
+    await store.pendingWrites;
+    final entries = await store.getEventLogs();
+    expect(entries, hasLength(2));
+    expect(entries.first.odometerMeters, isNull);
+  });
+
+  test('navigation destinations are stored with the entry', () async {
+    await store.logEvent(
+        eventType: EventType.navigate,
+        scooterId: 'A',
+        destination: const LoggedDestination(
+            location: LatLng(5, 6), via: NavigationDispatch.queued));
+    await store.pendingWrites;
+    final entry = (await store.getEventLogs()).single;
+    expect(entry.location, const LatLng(1, 2));
+    expect(entry.destination!.location, const LatLng(5, 6));
+    expect(entry.destination!.via, NavigationDispatch.queued);
+  });
 }

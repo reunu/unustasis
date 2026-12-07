@@ -579,6 +579,46 @@ void main() {
     expect(h.telemetry.identity.odometerMeters, isNull);
   });
 
+  test('readOdometer returns a fresh reading only for the current connection',
+      () async {
+    final h = _Harness(optional: false);
+    addTearDown(h.dispose);
+    final r = await h.connect('A');
+    r['odometer'].reads.single.complete([1, 2, 0, 0, 99]);
+    await _flush();
+    final fresh = h.telemetry.readOdometer();
+    r['odometer'].reads.last.complete([0x10, 0x27, 0, 0]);
+    expect(await fresh, 10000);
+    expect(h.telemetry.identity.odometerMeters, 10000);
+    final stale = h.telemetry.readOdometer();
+    await h.connect('B');
+    r['odometer'].reads.last.complete([88, 0, 0, 0]);
+    expect(await stale, isNull);
+    h.telemetry.invalidate();
+    expect(await h.telemetry.readOdometer(), isNull);
+  });
+
+  test('connectionGuard ends with its connection, even on the same scooter',
+      () async {
+    final h = _Harness(optional: false);
+    addTearDown(h.dispose);
+    expect(h.telemetry.connectionGuard()(), isFalse,
+        reason: 'nothing connected');
+    await h.connect('A');
+    final first = h.telemetry.connectionGuard();
+    expect(first(), isTrue);
+    await h.connect('A');
+    expect(first(), isTrue,
+        reason: 'connecting to the linked scooter keeps it');
+    h.devices.single.drop();
+    await h.connect('A');
+    expect(first(), isFalse, reason: 'a reconnect to A is a new connection');
+    final second = h.telemetry.connectionGuard();
+    expect(second(), isTrue);
+    h.telemetry.invalidate();
+    expect(second(), isFalse);
+  });
+
   test('seed retains non-protection cache and two cached capabilities',
       () async {
     final h = _Harness();

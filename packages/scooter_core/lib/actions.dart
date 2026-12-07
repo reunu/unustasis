@@ -45,7 +45,20 @@ ApnProblem? checkApn(String apn) {
   return null;
 }
 
-enum EventType { lock, unlock, openSeat, hibernate, wakeUp, unknown }
+/// Persisted by name in the activity log. New values are only ever appended,
+/// so older entries keep their meaning and older apps read new ones as
+/// [unknown].
+enum EventType {
+  lock,
+  unlock,
+  openSeat,
+  hibernate,
+  wakeUp,
+  unknown,
+
+  /// A destination or route stop was sent to the scooter's navigation.
+  navigate,
+}
 
 enum EventSource { app, background, auto, unknown, tasker }
 

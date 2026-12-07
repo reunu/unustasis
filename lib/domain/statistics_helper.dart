@@ -1,7 +1,8 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:logging/logging.dart';
 import 'package:scooter_flutter/activity_store.dart';
-export 'package:scooter_flutter/activity_store.dart' show LogEntry, EventType, EventSource;
+export 'package:scooter_flutter/activity_store.dart'
+    show LogEntry, EventType, EventSource, EventReadings, LoggedTrip, LoggedDestination, NavigationDispatch;
 
 class StatisticsHelper extends ActivityStore {
   StatisticsHelper._internal() : super(

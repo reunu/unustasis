@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
+import '../support/inline_asset_bundle.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:scooter_flutter/scooter_flutter.dart';
@@ -100,7 +101,7 @@ Widget _screen(_Service service) => ChangeNotifierProvider<ScooterService>.value
       child: MaterialApp(
         localizationsDelegates: [
           FlutterI18nDelegate(
-              translationLoader: FileTranslationLoader(
+              translationLoader: InlineFileTranslationLoader(
             basePath: 'assets/i18n',
             fallbackFile: 'en',
             forcedLocale: const Locale('en'),

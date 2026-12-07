@@ -64,6 +64,8 @@
 		</array>
 		<key>NSFaceIDUsageDescription</key>
 		<string>FaceID can be used to protect the app and your scooter</string>
+		<key>NSPhotoLibraryAddUsageDescription</key>
+		<string>Photo access is used to save your year in review to your library</string>
 		<key>NSLocalNetworkUsageDescription</key>
 		<string>This app needs access to network service discovery to debug the app</string>
 		<key>NSLocationWhenInUseUsageDescription</key>

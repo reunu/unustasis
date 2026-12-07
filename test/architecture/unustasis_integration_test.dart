@@ -31,6 +31,7 @@ void main() {
     expect(EventType.values.map((e) => e.toString()), [
       'EventType.lock', 'EventType.unlock', 'EventType.openSeat',
       'EventType.hibernate', 'EventType.wakeUp', 'EventType.unknown',
+      'EventType.navigate',
     ]);
     expect(EventSource.values.map((e) => e.toString()), [
       'EventSource.app', 'EventSource.background', 'EventSource.auto', 'EventSource.unknown', 'EventSource.tasker',

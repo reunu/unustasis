@@ -2,21 +2,23 @@ import 'package:scooter_core/actions.dart';
 import 'package:test/test.dart';
 
 void main() {
-  test('persisted event enum names and order remain unchanged', () {
+  test('persisted event enum names keep their order; new values are appended',
+      () {
     expect(EventType.values.map((e) => e.toString()), [
       'EventType.lock',
       'EventType.unlock',
       'EventType.openSeat',
       'EventType.hibernate',
       'EventType.wakeUp',
-      'EventType.unknown'
+      'EventType.unknown',
+      'EventType.navigate',
     ]);
     expect(EventSource.values.map((e) => e.toString()), [
       'EventSource.app',
       'EventSource.background',
       'EventSource.auto',
       'EventSource.unknown',
-      'EventSource.tasker'
+      'EventSource.tasker',
     ]);
   });
   test('immutable action defaults match service settings before restore', () {

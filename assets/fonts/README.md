@@ -8,6 +8,7 @@ Google Fonts family names and style behavior.
 
 - Nunito Regular (400): used by both Material text themes.
 - Kode Mono Regular (400): keycard identifiers and raw hibernation cron text.
+- Abel Regular (400): the "librescoot" label on the Librescoot dashboard mockup in the year in review, matching librescoot.org.
 
 The app passes unlocalized `ThemeData.textTheme` to `nunitoTextTheme`: its
 weights are null, so all slots request Regular (400). Material's 400/500 weights
@@ -25,6 +26,7 @@ its descriptor in `google_fonts` 6.3.3 (`part_n.g.dart` / `part_k.g.dart`).
 | --- | ---: | --- |
 | Nunito-Regular.ttf | 125504 | 6f96017e762896b4cf3c2db345d41d7a72a3720a95698c3cd47020bf433db435 |
 | KodeMono-Regular.ttf | 43452 | 6261ece2db7c0ce519f62a9cba501e50b3eed789c91436a955e4bc4a37ee3e3e |
+| Abel-Regular.ttf | 35220 | 8809dcad25318225052f88333e208c5aad4adcb7b2c934c135735ec19aa410b4 |
 
 Nunito reports version 3.602; Kode Mono reports version 1.206. Both are licensed
 under the SIL Open Font License 1.1. The accompanying unmodified licenses match
@@ -33,6 +35,7 @@ license registry at startup:
 
 - [Nunito-OFL.txt](https://raw.githubusercontent.com/google/fonts/8e44913e4ff26fc997e6856c1ec40ff4791c98c5/ofl/nunito/OFL.txt)
 - [KodeMono-OFL.txt](https://raw.githubusercontent.com/google/fonts/8e44913e4ff26fc997e6856c1ec40ff4791c98c5/ofl/kodemono/OFL.txt)
+- [Abel-OFL.txt](https://github.com/google/fonts/blob/main/ofl/abel/OFL.txt) (Abel-Regular.ttf from the same directory of google/fonts `main`, Dec 2026)
 
 Runtime fetching is disabled in `lib/fonts.dart` before any UI is built. When
 adding a new Google Fonts family or directly requesting another weight/style,

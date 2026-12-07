@@ -2,6 +2,7 @@ import 'package:easy_dynamic_theme/easy_dynamic_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
+import 'support/inline_asset_bundle.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -92,7 +93,7 @@ void main() {
             theme: ThemeData(brightness: brightness),
             localizationsDelegates: [
               FlutterI18nDelegate(
-                translationLoader: FileTranslationLoader(
+                translationLoader: InlineFileTranslationLoader(
                   forcedLocale: const Locale('en'),
                   basePath: 'assets/i18n',
                 ),
