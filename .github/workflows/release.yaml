@@ -159,7 +159,6 @@ jobs:
         uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: projects/47940350172/locations/global/workloadIdentityPools/github-actions/providers/stasis
-          audience: https://github.com/rescoot
           service_account: stasis-play-publisher@android-apps-508215.iam.gserviceaccount.com
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
