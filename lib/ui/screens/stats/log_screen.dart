@@ -59,6 +59,7 @@ class LogScreen extends StatelessWidget {
         ),
       EventType.hibernate => const Icon(Icons.bedtime_outlined),
       EventType.wakeUp => const Icon(Icons.wb_sunny_outlined),
+      EventType.navigate => const Icon(Icons.navigation_outlined),
       EventType.unknown => const Icon(Icons.history_outlined),
     };
   }
@@ -148,7 +149,14 @@ class LogScreen extends StatelessWidget {
                       _formatTimestamp(context, log.timestamp),
                       if (_sourceDescription(context, log.source) case final source?) source,
                       if (_batteryDescription(context, log) case final battery?) battery,
+                      if (log.odometerMeters case final meters?)
+                        FlutterI18n.translate(context, "activity_log_odometer",
+                            translationParams: {"km": (meters / 1000).round().toString()}),
+                      if (log.destination?.name case final name?)
+                        FlutterI18n.translate(context, "activity_log_destination", translationParams: {"name": name}),
                     ];
+                    // Navigation entries point at where the rider was going.
+                    final mapPoint = log.destination?.location ?? log.location;
                     return ListTile(
                       title: Text(FlutterI18n.translate(
                         context,
@@ -159,16 +167,15 @@ class LogScreen extends StatelessWidget {
                       )),
                       subtitle: Text(details.join("\n")),
                       leading: _eventIcon(context, log.eventType),
-                      trailing:
-                          log.location != null && (log.location!.latitude != 0.0 || log.location!.longitude != 0.0)
-                              ? IconButton(
-                                  icon: const Icon(Icons.map_outlined),
-                                  onPressed: () => MapsLauncher.launchCoordinates(
-                                    log.location!.latitude,
-                                    log.location!.longitude,
-                                  ),
-                                )
-                              : null,
+                      trailing: mapPoint != null && (mapPoint.latitude != 0.0 || mapPoint.longitude != 0.0)
+                          ? IconButton(
+                              icon: const Icon(Icons.map_outlined),
+                              onPressed: () => MapsLauncher.launchCoordinates(
+                                mapPoint.latitude,
+                                mapPoint.longitude,
+                              ),
+                            )
+                          : null,
                     );
                   },
                 );

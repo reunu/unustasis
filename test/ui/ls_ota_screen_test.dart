@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
+import '../support/inline_asset_bundle.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:scooter_flutter/update_controller.dart';
@@ -27,7 +28,7 @@ Widget screen(ScreenService service, {String locale = 'en'}) => ChangeNotifierPr
       child: MaterialApp(localizationsDelegates: [
         FlutterI18nDelegate(
             translationLoader:
-                FileTranslationLoader(fallbackFile: 'en', basePath: 'assets/i18n', forcedLocale: Locale(locale)))
+                InlineFileTranslationLoader(fallbackFile: 'en', basePath: 'assets/i18n', forcedLocale: Locale(locale)))
       ], home: const LsOtaScreen()),
     );
 void main() {

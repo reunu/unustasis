@@ -10,6 +10,21 @@ enum SpecialDestinationType {
   school,
 }
 
+/// How a destination reached the scooter's navigation.
+enum NavigationDispatch {
+  /// Sent as coordinates right away (search result, map pick, shared link).
+  destination,
+
+  /// Started from a favorite saved on the scooter.
+  favorite,
+
+  /// Picked while offline and sent once the scooter was reachable.
+  queued,
+
+  /// Appended to a multi-stop route plan.
+  routeStop,
+}
+
 /// Wire/storage value only. Name inference and geocoding belong to app adapters.
 class NavigationDestination {
   LatLng location;
@@ -17,8 +32,18 @@ class NavigationDestination {
   String? id;
   SpecialDestinationType? type;
 
+  /// Whether [name] was looked up from the coordinates (reverse geocoding)
+  /// instead of given by the rider. A [type] guessed from such a name is not
+  /// the rider's either. Kept through JSON and [copy], so the activity log and
+  /// the recap can leave both out.
+  bool nameInferred;
+
   NavigationDestination(
-      {required this.location, this.name, this.id, this.type});
+      {required this.location,
+      this.name,
+      this.id,
+      this.type,
+      this.nameInferred = false});
 
   Map<String, dynamic> toJson() => {
         'latitude': location.latitude,
@@ -26,6 +51,7 @@ class NavigationDestination {
         'name': name,
         'id': id,
         'type': type?.name,
+        if (nameInferred) 'nameInferred': true,
       };
 
   factory NavigationDestination.fromJson(Map<String, dynamic> map) {
@@ -40,6 +66,7 @@ class NavigationDestination {
           ? SpecialDestinationType.values
               .firstWhere((v) => v.name == map['type'])
           : null,
+      nameInferred: map['nameInferred'] == true,
     );
   }
 
@@ -57,7 +84,9 @@ class NavigationRoutePlan {
   bool get isNotEmpty => stops.isNotEmpty;
 
   NavigationDestination? get currentStop =>
-      currentStep >= 0 && currentStep < stops.length ? stops[currentStep] : null;
+      currentStep >= 0 && currentStep < stops.length
+          ? stops[currentStep]
+          : null;
 
   NavigationRoutePlan copy() => NavigationRoutePlan(
       stops: stops.map((stop) => stop.copy()).toList(),
@@ -123,7 +152,8 @@ int? parseNavPlanStep(String message) => parseNavPlanCount(message)?.step;
 /// Reads a full plan from a `nav:route:list` reply: a
 /// `nav:route:count:<n>:<step>` header followed by n
 /// `nav:route:<index>:<lat>,<lon>,<name>` entries.
-Future<NavigationRoutePlan> readNavigationRoutePlan(Stream<String> stream) async {
+Future<NavigationRoutePlan> readNavigationRoutePlan(
+    Stream<String> stream) async {
   final stops = <NavigationDestination>[];
   int? expected;
   var step = 0;

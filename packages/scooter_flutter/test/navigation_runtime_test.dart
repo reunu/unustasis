@@ -175,7 +175,9 @@ class Harness {
           publications++;
           onChanged?.call();
         },
-        failed: (error, stack) => errors.add(error));
+        failed: (error, stack) => errors.add(error),
+        dispatched: (id, destination, via) =>
+            dispatches.add('$id:${destination.name}:${via.name}'));
     final phases = SessionEffects()..h = this;
     session = ScooterSession(
         flutterBluePlus: Bluetooth(),
@@ -204,6 +206,7 @@ class Harness {
   String? stored;
   final saves = <String?>[];
   final errors = <Object>[];
+  final dispatches = <String>[];
   int publications = 0;
   void Function()? onChanged;
   Completer<void>? loadGate;
@@ -973,4 +976,36 @@ void main() {
       expect(h.stored, isNull);
     });
   }
+
+  group('dispatch reports for the activity log', () {
+    test('direct, favorite and queued sends report how they were sent',
+        () async {
+      await h.connect();
+      await h.navigation.navigate(destination('Search'));
+      await h.navigation.navigate(destination('Fav'), favorite: true);
+      await h.navigation.setPending(destination('Later'));
+      await h.navigation.dispatchPending();
+      expect(h.dispatches,
+          ['A:Search:destination', 'A:Fav:favorite', 'A:Later:queued']);
+    });
+
+    test('route stops report once the scooter accepted them', () async {
+      await h.connect();
+      h.repos['A']!.wire.onWrite = (command) async => h.repos['A']!.wire.reply(
+          command.startsWith('nav:route:list')
+              ? 'nav:route:count:0:0'
+              : 'nav:ok');
+      await h.navigation.addStop(destination('Stop'));
+      expect(h.dispatches, ['A:Stop:routeStop']);
+    });
+
+    test('refused sends are not reported', () async {
+      await h.connect();
+      h.repos['A']!.wire.onWrite =
+          (command) async => h.repos['A']!.wire.reply('nav:error');
+      await expectLater(
+          h.navigation.navigate(destination('Nope')), throwsA(anything));
+      expect(h.dispatches, isEmpty);
+    });
+  });
 }

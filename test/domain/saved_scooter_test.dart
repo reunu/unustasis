@@ -159,6 +159,17 @@ void main() {
     expect(() => SavedScooter.fromJson('id', {'lastPing': null}), throwsA(isA<TypeError>()));
   });
 
+  test('cached names keep the looked-up mark; older caches count as the rider\'s', () {
+    Map<String, dynamic> dest(String name, {bool inferred = false}) =>
+        {'latitude': 1.0, 'longitude': 2.0, 'name': name, 'id': name, if (inferred) 'nameInferred': true};
+    final scooter = SavedScooter.fromJson('id', {
+      'cachedDestinations': [dest('Desk'), dest('Main Street 4', inferred: true)],
+    });
+    expect(scooter.cachedDestinations!.map((d) => d.nameInferred), [false, true]);
+    final resaved = SavedScooter.fromJson('id', jsonDecode(jsonEncode(scooter)) as Map<String, dynamic>);
+    expect(resaved.cachedDestinations!.map((d) => d.nameInferred), [false, true]);
+  });
+
   test('empty destination cache stays distinct from an unknown cache', () {
     expect(SavedScooter.fromJson('id', {}).cachedDestinations, isNull);
     expect(SavedScooter.fromJson('id', {'cachedDestinations': []}).toJson()['cachedDestinations'], isEmpty);

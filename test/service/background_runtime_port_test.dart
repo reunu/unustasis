@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
+import '../support/inline_asset_bundle.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unustasis/ui/screens/stats/settings_screen.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -101,7 +102,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: [
         FlutterI18nDelegate(
-            translationLoader: FileTranslationLoader(
+            translationLoader: InlineFileTranslationLoader(
           basePath: 'assets/i18n',
           fallbackFile: 'en',
           forcedLocale: const Locale('en'),

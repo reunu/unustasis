@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
+import '../support/inline_asset_bundle.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -24,7 +25,7 @@ class _Storage extends Fake implements ScooterStorage {
 Widget _screen(ScooterService service, String locale) => ChangeNotifierProvider<ScooterService>.value(
   value: service,
   child: MaterialApp(localizationsDelegates: [
-    FlutterI18nDelegate(translationLoader: FileTranslationLoader(
+    FlutterI18nDelegate(translationLoader: InlineFileTranslationLoader(
       fallbackFile: 'en', basePath: 'assets/i18n', forcedLocale: Locale(locale))),
   ], home: const LsOtaScreen()),
 );

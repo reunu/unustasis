@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
+import '../support/inline_asset_bundle.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scooter_flutter/scooter_flutter.dart';
 import 'package:unustasis/scooter_service.dart';
@@ -65,7 +66,7 @@ void main() {
         }
       };
       await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: [FlutterI18nDelegate(translationLoader: FileTranslationLoader(
+        localizationsDelegates: [FlutterI18nDelegate(translationLoader: InlineFileTranslationLoader(
           basePath: 'assets/i18n', fallbackFile: 'en', forcedLocale: const Locale('en')))],
         home: Scaffold(body: Builder(builder: (context) => Center(child: ScooterPowerButton(
           action: () async { await lockWithSeatConfirmation(context, service); },

@@ -1,4 +1,5 @@
 import 'fonts.dart';
+import 'asset_licenses.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -22,6 +23,7 @@ import 'background/widget_handler.dart';
 
 Future<void> bootstrap() async {
   configureBundledFonts();
+  configureAssetLicenses();
   LogHelper().initialize();
   WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
