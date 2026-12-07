@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -647,27 +648,27 @@ class _PowerButtonRainState extends State<PowerButtonRain> with SingleTickerProv
     final r = math.Random(widget.seed);
     return List.generate(widget.drops, (_) => _Drop(r))..sort((a, b) => a.depth.compareTo(b.depth));
   }();
-  late final _ticker = createTicker(_tick);
+  // Created only when the burst starts: with reduced motion it never does, and
+  // creating a ticker in dispose() looks up an ancestor of a dead element.
+  Ticker? _ticker;
   double _seconds = 0;
-  bool _started = false;
 
   void _tick(Duration elapsed) {
     setState(() => _seconds = elapsed.inMicroseconds / 1e6);
-    if (elapsed >= PowerButtonRain.burstLength) _ticker.stop();
+    if (elapsed >= PowerButtonRain.burstLength) _ticker!.stop();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_started && !MediaQuery.disableAnimationsOf(context)) {
-      _started = true;
-      _ticker.start();
+    if (_ticker == null && !MediaQuery.disableAnimationsOf(context)) {
+      _ticker = createTicker(_tick)..start();
     }
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _ticker?.dispose();
     super.dispose();
   }
 
