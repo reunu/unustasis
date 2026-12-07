@@ -26,6 +26,7 @@ RecapData _data({bool maps = false, bool librescoot = false, bool empty = false,
       scooterName: 'Rosie',
       scooterColor: 3,
       isLibrescoot: librescoot,
+      anyLibrescoot: librescoot,
       mapsAllowed: maps,
       mock: true,
       scooterColors: colors,
@@ -120,6 +121,52 @@ void main() {
     await tester.tapAt(const Offset(40, 420));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Your 2026'), findsOneWidget);
+  });
+
+  testWidgets('screen readers page through the tap zones and pause with a long press', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, _data());
+    final next = find.semantics.byLabel('Next page');
+    final previous = find.semantics.byLabel('Previous page');
+
+    tester.semantics.tap(next);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('You unlocked your scooter'), findsOneWidget);
+    tester.semantics.tap(previous);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Your 2026'), findsOneWidget);
+
+    // Paused until the next long press, not just while held.
+    tester.semantics.longPress(next);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Your 2026'), findsOneWidget);
+    tester.semantics.longPress(next);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('You unlocked your scooter'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('no upgrade pitch when another saved scooter already runs Librescoot', (tester) async {
+    final base = _data();
+    final data = RecapData(
+      stats: base.stats,
+      scooterName: base.scooterName,
+      scooterColor: base.scooterColor,
+      isLibrescoot: false,
+      anyLibrescoot: true,
+      mapsAllowed: false,
+      mock: true,
+    );
+    final pages = buildRecapPages(data);
+    await _pump(tester, data);
+    for (var i = 0; i < pages.indexWhere((p) => p.id == 'librescoot'); i++) {
+      await _next(tester);
+    }
+    expect(find.text('Make the switch'), findsNothing);
   });
 
   testWidgets('stock firmware gets the upgrade pitch', (tester) async {

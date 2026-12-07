@@ -84,6 +84,10 @@ class _RecapStoryState extends State<RecapStory> with SingleTickerProviderStateM
   int _index = 0;
   bool _forward = true;
 
+  /// Paused by a screen reader's long press, until the next one. Holding the
+  /// screen only pauses while held.
+  bool _userPaused = false;
+
   late final RecapControls _controls =
       RecapControls(pause: _pause, resume: _resume, restart: () => _go(0), progress: _progress);
 
@@ -111,7 +115,7 @@ class _RecapStoryState extends State<RecapStory> with SingleTickerProviderStateM
     _progress.value = 0;
     if (duration != null) {
       _progress.duration = duration;
-      _progress.forward();
+      if (!_userPaused) _progress.forward();
     }
   }
 
@@ -131,7 +135,12 @@ class _RecapStoryState extends State<RecapStory> with SingleTickerProviderStateM
   void _pause() => _progress.stop();
 
   void _resume() {
-    if (_pages[_index].duration != null && !_progress.isCompleted) _progress.forward();
+    if (!_userPaused && _pages[_index].duration != null && !_progress.isCompleted) _progress.forward();
+  }
+
+  void _togglePause() {
+    setState(() => _userPaused = !_userPaused);
+    _userPaused ? _pause() : _resume();
   }
 
   @override
@@ -154,11 +163,40 @@ class _RecapStoryState extends State<RecapStory> with SingleTickerProviderStateM
           color: theme.colorScheme.surface,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            // A semantic tap has no position and a semantic long press would
+            // pause and resume at once; screen readers use the zones below.
+            excludeFromSemantics: true,
             onTapUp: (details) => details.globalPosition.dx < width * 0.3 ? _go(_index - 1) : _go(_index + 1),
             onLongPressStart: (_) => _pause(),
             onLongPressEnd: (_) => _resume(),
             child: SafeArea(
               child: Stack(children: [
+                // The tap zones as labeled buttons for screen readers, beneath
+                // the page so its own text and buttons stay reachable.
+                Positioned.fill(
+                  child: Row(children: [
+                    Expanded(
+                      flex: 3,
+                      child: Semantics(
+                        button: true,
+                        label: rt(context, 'recap_previous'),
+                        onTap: _index > 0 ? () => _go(_index - 1) : null,
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 7,
+                      child: Semantics(
+                        button: true,
+                        label: rt(context, 'recap_next'),
+                        onTap: _index < _pages.length - 1 ? () => _go(_index + 1) : null,
+                        onLongPress: _togglePause,
+                        onLongPressHint: rt(context, _userPaused ? 'recap_resume' : 'recap_pause'),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ]),
+                ),
                 Positioned.fill(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 450),

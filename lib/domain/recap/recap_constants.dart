@@ -77,5 +77,9 @@ const double recapEdgeShare = 0.1; // unlocks with every battery below 20 %
 const int recapEdgeSoc = 20;
 const double recapAllWeatherRatio = 0.7; // winter vs summer rides per month
 
+/// Runner-up traits are hinted at before the profile reveal only from this
+/// score on (1.0 = the trait's threshold).
+const double recapMinHintScore = 0.5;
+
 /// Profiles need at least this many unlocks to be meaningful.
 const int recapMinUnlocksForProfile = 20;

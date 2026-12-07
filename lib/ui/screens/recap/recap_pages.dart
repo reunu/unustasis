@@ -847,7 +847,7 @@ class _LibrescootPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final yes = data.isLibrescoot;
+    final yes = data.anyLibrescoot;
     return _Page(eyebrow: rt(context, 'recap_section_habits'), children: [
       Expanded(
         child: Center(
@@ -888,7 +888,12 @@ class _BuildupPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hints = s.traits.take(3).toList();
+    // The profile's own hint, then only runner-ups that come close to their
+    // threshold: a far-off trait would contradict the result.
+    final hints = [
+      s.traits.first,
+      ...s.traits.skip(1).where((t) => t.score >= recapMinHintScore).take(2),
+    ];
     return _Page(eyebrow: rt(context, 'recap_buildup_title'), children: [
       const Spacer(),
       for (final (i, t) in hints.indexed) ...[
