@@ -46,7 +46,7 @@ jobs:
           storeFile=upload-keystore.jks
           KEY
 
-      - run: flutter build apk --release
+      - run: flutter build apk --release --dart-define=SUNSHINE_BATTERY_REGISTRATION_ENABLED=true
 
       - uses: actions/upload-artifact@v6
         with:

@@ -67,8 +67,8 @@ jobs:
           storeFile=upload-keystore.jks
           EOF
 
-      - run: flutter build appbundle --release --build-number=${{ steps.version.outputs.code }}
-      - run: flutter build apk --release --build-number=${{ steps.version.outputs.code }}
+      - run: flutter build appbundle --release --dart-define=SUNSHINE_BATTERY_REGISTRATION_ENABLED=true --build-number=${{ steps.version.outputs.code }}
+      - run: flutter build apk --release --dart-define=SUNSHINE_BATTERY_REGISTRATION_ENABLED=true --build-number=${{ steps.version.outputs.code }}
 
       - uses: actions/upload-artifact@v6
         with:
@@ -212,6 +212,7 @@ jobs:
         run: |
           VERSION="$(grep '^version:' pubspec.yaml | sed 's/version: //' | cut -d+ -f1)"
           flutter build ipa --release \
+            --dart-define=SUNSHINE_BATTERY_REGISTRATION_ENABLED=true \
             --build-name="${VERSION%%-*}" \
             --build-number="${{ needs.build.outputs.version_code }}" \
             --export-options-plist=ios/ExportOptions.plist

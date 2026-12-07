@@ -125,8 +125,8 @@ jobs:
 
       # Play takes the bundle; the APK is for the GitHub release, so people can
       # sideload without going through the store.
-      - run: flutter build appbundle --release --build-number=${{ steps.version.outputs.code }}
-      - run: flutter build apk --release --build-number=${{ steps.version.outputs.code }}
+      - run: flutter build appbundle --release --dart-define=SUNSHINE_BATTERY_REGISTRATION_ENABLED=true --build-number=${{ steps.version.outputs.code }}
+      - run: flutter build apk --release --dart-define=SUNSHINE_BATTERY_REGISTRATION_ENABLED=true --build-number=${{ steps.version.outputs.code }}
 
       - uses: actions/upload-artifact@v6
         with:
@@ -275,6 +275,7 @@ jobs:
           BUILD_NUMBER="$(( $(date -u +%s) - 1577836800 ))"
           echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
           flutter build ipa --release \
+            --dart-define=SUNSHINE_BATTERY_REGISTRATION_ENABLED=true \
             --build-name="${VERSION%%-*}" \
             --build-number="$BUILD_NUMBER" \
             --export-options-plist=ios/ExportOptions.plist
