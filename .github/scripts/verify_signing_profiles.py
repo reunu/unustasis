@@ -26,12 +26,10 @@ def resolve_keychain(keychain):
     """Return the keychain arguments for `security`.
 
     Nothing is passed by default, so `security` searches the user's keychain
-    search list. That is what the certificate import step configures, and it is
-    the only reliable route: `security` resolves a keychain argument as a file
-    path, while the import step creates `signing_temp.keychain-db` and puts the
-    bare name `signing_temp.keychain` in the search list. Passing that name as an
-    argument silently matches no certificate instead of failing, which would look
-    exactly like a certificate import that did not take effect.
+    search list, which the certificate import step sets to its temporary
+    keychain. A keychain argument is resolved as a file path, and a name that
+    matches no file silently finds no certificate instead of failing, which
+    would look exactly like a certificate import that did not take effect.
     """
     if not keychain:
         return []
