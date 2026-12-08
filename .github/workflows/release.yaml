@@ -360,7 +360,9 @@ jobs:
           name: Stasis for unu ${{ needs.meta.outputs.version }}
           body_path: changelog.md
           prerelease: ${{ needs.meta.outputs.prerelease }}
+          # download-artifact drops the per-artifact directory when only one
+          # artifact exists, so match by extension anywhere below artifacts/.
           files: |
-            artifacts/android/**/*.aab
-            artifacts/android/**/*.apk
-            artifacts/ios/*.ipa
+            artifacts/**/*.aab
+            artifacts/**/*.apk
+            artifacts/**/*.ipa
