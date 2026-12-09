@@ -111,6 +111,9 @@ void main() {
     }
     expect(find.text('Thanks for riding.'), findsOneWidget);
     expect(find.text('Watch again'), findsOneWidget);
+    // The last page waits for the rider; its segment shows as reached.
+    expect(tester.widgetList<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).map((p) => p.value),
+        everyElement(1.0));
 
     await tester.tap(find.text('Watch again'));
     await tester.pump(const Duration(seconds: 1));

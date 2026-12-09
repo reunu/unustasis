@@ -225,7 +225,7 @@ class _RecapStoryState extends State<RecapStory> with SingleTickerProviderStateM
                     data: theme,
                     duration: const Duration(milliseconds: 450),
                     child: Row(children: [
-                      Expanded(child: _ProgressBars(_pages.length, _index, _progress)),
+                      Expanded(child: _ProgressBars(_pages.length, _index, _progress, untimed: _pages[_index].duration == null)),
                       const SizedBox(width: 4),
                       Builder(
                         builder: (context) => IconButton(
@@ -261,10 +261,14 @@ class _RecapStoryState extends State<RecapStory> with SingleTickerProviderStateM
 }
 
 class _ProgressBars extends StatelessWidget {
-  const _ProgressBars(this.count, this.index, this.progress);
+  const _ProgressBars(this.count, this.index, this.progress, {required this.untimed});
   final int count;
   final int index;
   final Animation<double> progress;
+
+  /// The current page waits for the rider (summary, outro), so its segment
+  /// shows as reached rather than as an empty timer.
+  final bool untimed;
 
   @override
   Widget build(BuildContext context) {
@@ -278,7 +282,7 @@ class _ProgressBars extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(2),
               child: LinearProgressIndicator(
-                value: i < index ? 1 : (i == index ? progress.value : 0),
+                value: i < index || (i == index && untimed) ? 1 : (i == index ? progress.value : 0),
                 minHeight: 3,
                 color: color,
                 backgroundColor: color.withValues(alpha: 0.2),
