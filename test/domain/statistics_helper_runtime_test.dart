@@ -10,7 +10,8 @@ import 'package:unustasis/domain/statistics_helper.dart';
 // ignore: must_be_immutable
 class _Preferences extends Fake implements SharedPreferencesAsync {
   final accesses = <String>[];
-  List<String> logs = [];
+  final values = <String, String>{};
+  List<String> get logs => [for (final key in values.keys.toList()..sort()) values[key]!];
   bool? legacyEnabled;
   Completer<void>? writeGate;
   @override
@@ -21,11 +22,13 @@ class _Preferences extends Fake implements SharedPreferencesAsync {
   @override
   Future<void> setBool(String key, bool value) async => accesses.add(key);
   @override
-  Future<List<String>?> getStringList(String key) async => logs.toList();
+  Future<List<String>?> getStringList(String key) async => null;
   @override
-  Future<void> setStringList(String key, List<String> value) async {
+  Future<Map<String, Object?>> getAll({Set<String>? allowList}) async => Map.of(values);
+  @override
+  Future<void> setString(String key, String value) async {
     await writeGate?.future;
-    logs = value.toList();
+    values[key] = value;
   }
 }
 

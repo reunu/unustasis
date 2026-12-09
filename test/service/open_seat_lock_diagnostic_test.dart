@@ -265,12 +265,7 @@ class _EventPreferences extends Fake implements SharedPreferencesAsync {
   Future<bool?> getBool(String key) async => true;
   final events = <String>[];
   @override
-  Future<List<String>?> getStringList(String key) async => events.toList();
-  @override
-  Future<void> setStringList(String key, List<String> value) async {
-    events.clear();
-    events.addAll(value);
-  }
+  Future<void> setString(String key, String value) async => events.add(value);
 }
 
 class _ControlledPreferences extends InMemorySharedPreferencesStore {

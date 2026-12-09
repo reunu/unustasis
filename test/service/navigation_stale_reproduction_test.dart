@@ -281,9 +281,7 @@ class _Service extends ScooterService {
 class _LogPreferences extends Fake implements SharedPreferencesAsync {
   List<String> logs = [];
   @override
-  Future<List<String>?> getStringList(String key) async => logs.toList();
-  @override
-  Future<void> setStringList(String key, List<String> value) async => logs = value.toList();
+  Future<void> setString(String key, String value) async => logs.add(value);
 }
 
 void main() {

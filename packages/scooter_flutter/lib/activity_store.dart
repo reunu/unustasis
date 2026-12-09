@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,8 +8,8 @@ export 'package:scooter_core/activity.dart';
 
 final _log = Logger('ActivityStore');
 
-/// Activity persistence retains the legacy immediate enqueue completion and
-/// unqueued clear behavior. Platform location is supplied.
+/// Activity persistence retains the legacy immediate enqueue completion.
+/// Platform location is supplied.
 class ActivityStore {
   ActivityStore(
       {required this.checkLocationPermission,
@@ -23,10 +25,16 @@ class ActivityStore {
   SharedPreferencesAsync prefs;
   bool? locationPermission;
 
-  static const String _eventLogsKey = "eventLogs";
+  // Entries logged before per-entry keys. Read and cleared, never written.
+  static const String _legacyEventLogsKey = "eventLogs";
+  // Every entry gets its own key, so isolates that log at the same time (UI,
+  // background service, widget callbacks) never rewrite each other's entries.
+  // Key: prefix, 16-digit write time in microseconds, random suffix.
+  static const String _eventLogKeyPrefix = "eventLog.";
   static const String _eventLoggingEnabledKey = "eventLoggingEnabled";
+  final Random _random = Random();
 
-  // Queue to serialize writes to SharedPreferences and avoid race conditions
+  // Keeps this isolate's entries in call order.
   Future<void> _writeQueue = Future.value();
 
   Future<bool> isEventLoggingEnabled() async {
@@ -72,8 +80,6 @@ class ActivityStore {
         }
       }
       final read = await pendingReadings;
-      // inferring optional parameters
-      List<String> logs = await prefs.getStringList(_eventLogsKey) ?? [];
       LogEntry entry = LogEntry(
         timestamp: at,
         eventType: eventType,
@@ -90,28 +96,44 @@ class ActivityStore {
         trip: read?.trip,
         destination: destination,
       );
-      logs.add(entry.toJsonString());
-      await prefs.setStringList(_eventLogsKey, logs);
+      final key = '$_eventLogKeyPrefix${DateTime.now().microsecondsSinceEpoch}'
+          '.${_random.nextInt(1 << 32).toRadixString(16)}';
+      await prefs.setString(key, entry.toJsonString());
     }).catchError((Object e, StackTrace stack) {
       _log.warning('Could not log $eventType', e, stack);
     });
   }
 
+  /// Legacy entries first, then per-entry keys in write order.
   Future<List<LogEntry>> getEventLogs() async {
-    List<String> logs = await prefs.getStringList(_eventLogsKey) ?? [];
-    return logs.map((log) => LogEntry.fromJsonString(log)).toList();
+    final legacy = await prefs.getStringList(_legacyEventLogsKey) ?? [];
+    final all = await prefs.getAll();
+    final keys = all.keys.where((k) => k.startsWith(_eventLogKeyPrefix)).toList()
+      ..sort();
+    return [
+      ...legacy,
+      for (final key in keys) all[key] as String,
+    ].map(LogEntry.fromJsonString).toList();
   }
 
   // for debugging only
   Future<void> printEventLogs() async {
-    List<String> logs = await prefs.getStringList(_eventLogsKey) ?? [];
-    for (var log in logs) {
-      LogEntry entry = LogEntry.fromJsonString(log);
+    for (final entry in await getEventLogs()) {
       debugPrint(entry.toString());
     }
   }
 
-  Future<void> clearEventLogs() async {
-    await prefs.remove(_eventLogsKey);
+  /// Runs after this isolate's pending writes. A failure reaches the caller
+  /// but does not stop later writes.
+  Future<void> clearEventLogs() {
+    final cleared = _writeQueue.then((_) async {
+      final keys = await prefs.getKeys();
+      await prefs.clear(allowList: {
+        _legacyEventLogsKey,
+        ...keys.where((k) => k.startsWith(_eventLogKeyPrefix)),
+      });
+    });
+    _writeQueue = cleared.catchError((Object _) {});
+    return cleared;
   }
 }

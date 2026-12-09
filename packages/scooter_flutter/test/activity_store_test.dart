@@ -6,10 +6,17 @@ import 'package:scooter_flutter/activity_store.dart';
 // ignore: must_be_immutable
 class Preferences extends Fake implements SharedPreferencesAsync {
   bool? enabled;
-  final logs = <String>[];
+  // Backing store shared by every store that uses this instance, standing in
+  // for the process-wide platform preferences that several isolates write.
+  final values = <String, Object>{};
   Completer<void>? gate;
   Object? failure;
   final keys = <String>[];
+  List<String> get logs => [
+        ...(values['eventLogs'] as List<String>? ?? []),
+        for (final key in values.keys.toList()..sort())
+          if (key.startsWith('eventLog.')) values[key] as String,
+      ];
   @override
   Future<bool?> getBool(String key) async {
     keys.add(key);
@@ -25,23 +32,28 @@ class Preferences extends Fake implements SharedPreferencesAsync {
   @override
   Future<List<String>?> getStringList(String key) async {
     keys.add(key);
-    return logs.toList();
+    return (values[key] as List<String>?)?.toList();
   }
 
   @override
-  Future<void> setStringList(String key, List<String> value) async {
-    keys.add(key);
+  Future<void> setString(String key, String value) async {
+    keys.add(key.startsWith('eventLog.') ? 'eventLog.*' : key);
     await gate?.future;
     if (failure != null) throw failure!;
-    logs
-      ..clear()
-      ..addAll(value);
+    values[key] = value;
   }
 
   @override
-  Future<void> remove(String key) async {
-    keys.add(key);
-    logs.clear();
+  Future<Map<String, Object?>> getAll({Set<String>? allowList}) async =>
+      Map.of(values);
+
+  @override
+  Future<Set<String>> getKeys({Set<String>? allowList}) async =>
+      values.keys.toSet();
+
+  @override
+  Future<void> clear({Set<String>? allowList}) async {
+    values.removeWhere((key, _) => allowList!.contains(key));
   }
 }
 
@@ -85,16 +97,72 @@ void main() {
     await store.pendingWrites;
     expect(prefs.logs, hasLength(2));
     expect(locations, 2);
-    expect(prefs.keys.toSet(), {'eventLogs', 'eventLoggingEnabled'});
+    expect(prefs.keys.toSet(), {'eventLog.*', 'eventLogs', 'eventLoggingEnabled'});
   });
-  test('completion is enqueue-only and clear remains outside FIFO', () async {
+  test('completion is enqueue-only and clear runs after pending writes',
+      () async {
     prefs.gate = Completer<void>();
     await store.logEvent(eventType: EventType.lock);
     expect(prefs.logs, isEmpty);
-    await store.clearEventLogs();
+    final cleared = store.clearEventLogs();
     prefs.gate!.complete();
+    await cleared;
+    expect(prefs.logs, isEmpty);
+  });
+  test('clear removes legacy and per-entry logs but keeps other preferences',
+      () async {
+    prefs.values['eventLogs'] = [
+      LogEntry(
+              timestamp: DateTime.utc(2025),
+              eventType: EventType.lock,
+              source: EventSource.app,
+              scooterId: 'old')
+          .toJsonString()
+    ];
+    prefs.values['savedScooters'] = '{}';
+    await store.logEvent(eventType: EventType.unlock);
+    await store.clearEventLogs();
+    expect(await store.getEventLogs(), isEmpty);
+    expect(prefs.values.keys, ['savedScooters']);
+  });
+  test('legacy list entries are read before per-entry logs', () async {
+    prefs.values['eventLogs'] = [
+      for (final id in ['old1', 'old2'])
+        LogEntry(
+                timestamp: DateTime.utc(2025),
+                eventType: EventType.lock,
+                source: EventSource.app,
+                scooterId: id)
+            .toJsonString()
+    ];
+    await store.logEvent(eventType: EventType.unlock, scooterId: 'new');
     await store.pendingWrites;
-    expect(prefs.logs, hasLength(1));
+    final entries = await store.getEventLogs();
+    expect(entries.map((e) => e.scooterId), ['old1', 'old2', 'new']);
+    expect(entries.first.timestamp, DateTime.utc(2025));
+    expect(prefs.values['eventLogs'], hasLength(2));
+  });
+  test('stores sharing preferences interleave writes without losing entries',
+      () async {
+    // Two stores model two isolates: separate queues, shared platform store.
+    final other = ActivityStore(
+        preferences: prefs,
+        checkLocationPermission: () async => false,
+        readLocation: () async => null,
+        locationFailed: errors.add);
+    prefs.gate = Completer<void>();
+    for (var i = 0; i < 20; i++) {
+      await store.logEvent(eventType: EventType.lock, scooterId: 'A$i');
+      await other.logEvent(eventType: EventType.unlock, scooterId: 'B$i');
+    }
+    prefs.gate!.complete();
+    await Future.wait([store.pendingWrites, other.pendingWrites]);
+    final ids = (await store.getEventLogs()).map((e) => e.scooterId).toList();
+    expect(ids, hasLength(40));
+    expect(ids.where((id) => id.startsWith('A')),
+        [for (var i = 0; i < 20; i++) 'A$i']);
+    expect(ids.where((id) => id.startsWith('B')),
+        [for (var i = 0; i < 20; i++) 'B$i']);
   });
   test('a failed write loses only its own entry', () async {
     prefs.failure = StateError('disk');
