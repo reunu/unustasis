@@ -26,7 +26,7 @@ void main() {
     expect(_opacityOf(tester, logo), 1, reason: 'boot logo after power-on');
     expect(_opacityOf(tester, firstSlide), 0);
 
-    // Let the Lottie file load, then play through the boot animation (4 s at double speed).
+    // Let the Lottie file load, then play through the boot animation (5.4 s).
     for (var i = 0; i < 20; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump();
@@ -35,8 +35,8 @@ void main() {
     expect(_opacityOf(tester, logo), 0);
     expect(_opacityOf(tester, find.byType(Lottie)), 1, reason: 'boot animation');
 
-    // 4 s animation + 0.8 s hand-over: well before the 8 s it ran at full length.
-    await _pumpFor(tester, const Duration(milliseconds: 5500));
+    // The rest of the animation, the 0.8 s hand-over and the slide fading in.
+    await _pumpFor(tester, const Duration(milliseconds: 6000));
     expect(_opacityOf(tester, find.byType(Lottie)), 0);
     expect(_opacityOf(tester, firstSlide), 1, reason: 'carousel after the animation');
 

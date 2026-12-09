@@ -1,10 +1,12 @@
 # Librescoot dashboard visuals
 
-Unmodified copies of the hero visuals from https://librescoot.org/ (downloaded
-December 2026), shown on the Librescoot screen of the year in review:
+Unmodified copies of the Librescoot dashboard visuals, shown on the Librescoot
+screen of the year in review:
 
-- `boot-logo.png`, `boot-animation.json`: dashboard boot logo and Lottie boot animation
-- `*-en.png`, `*-de.png`: dashboard screenshots (from `/images/hero/` and `/images/hero/de/`)
+- `boot-logo.png`: dashboard boot logo, from https://librescoot.org/
+- `boot-animation.json`: Lottie boot animation, `recipes-graphics/boot-animation/files/librescoot.json`
+  from https://github.com/librescoot/meta-librescoot (December 2026)
+- `*-en.png`, `*-de.png`: dashboard screenshots, from https://librescoot.org/ (`/images/hero/` and `/images/hero/de/`)
 
 © Librescoot contributors. Licensed under Creative Commons
 Attribution-NonCommercial-ShareAlike 4.0 (CC BY-NC-SA 4.0), see

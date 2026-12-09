@@ -5,7 +5,7 @@ void configureAssetLicenses() {
   LicenseRegistry.addLicense(() async* {
     yield const LicenseEntryWithLineBreaks(
       ['Librescoot dashboard visuals'],
-      'Boot logo, boot animation and dashboard screenshots from https://librescoot.org/\n'
+      'Boot logo and dashboard screenshots from https://librescoot.org/, boot animation from https://github.com/librescoot/meta-librescoot\n'
       '© Librescoot contributors. Licensed under Creative Commons '
       'Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0).\n'
       'https://librescoot.org/license/\n'

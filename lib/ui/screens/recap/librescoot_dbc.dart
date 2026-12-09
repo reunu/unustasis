@@ -26,8 +26,6 @@ class LibrescootDbc extends StatefulWidget {
   /// shorter here so a story page reaches the screenshots.
   static const carouselDelay = Duration(milliseconds: 800);
 
-  /// The boot animation plays at twice its speed (8 s → 4 s).
-  static const animationSpeed = 2;
   static const slideDuration = Duration(seconds: 3);
 
   @override
@@ -61,7 +59,7 @@ class _LibrescootDbcState extends State<LibrescootDbc> with SingleTickerProvider
   void _set(_Phase phase) => setState(() => _phase = phase);
 
   void _onLoaded(LottieComposition composition) {
-    _boot.duration = composition.duration ~/ LibrescootDbc.animationSpeed;
+    _boot.duration = composition.duration;
     _loaded = true;
     if (_phase == _Phase.animation && !_boot.isAnimating) _boot.forward(from: 0);
   }
