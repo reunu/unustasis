@@ -96,7 +96,6 @@ class LogScreen extends StatelessWidget {
             leading: const Icon(Icons.privacy_tip_outlined),
             title: Text(FlutterI18n.translate(context, "activity_log_disclaimer")),
           ),
-          const _ActivityLogToggle(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: SizedBox(
@@ -211,43 +210,5 @@ class LogScreen extends StatelessWidget {
           ),
         ) ??
         false;
-  }
-}
-
-class _ActivityLogToggle extends StatefulWidget {
-  const _ActivityLogToggle();
-
-  @override
-  State<_ActivityLogToggle> createState() => _ActivityLogToggleState();
-}
-
-class _ActivityLogToggleState extends State<_ActivityLogToggle> {
-  bool? _enabled;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final enabled = await StatisticsHelper().isEventLoggingEnabled();
-    if (mounted) setState(() => _enabled = enabled);
-  }
-
-  Future<void> _setEnabled(bool enabled) async {
-    setState(() => _enabled = enabled);
-    await StatisticsHelper().setEventLoggingEnabled(enabled);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SwitchListTile(
-      secondary: const Icon(Icons.history_outlined),
-      title: Text(FlutterI18n.translate(context, "activity_log_store")),
-      subtitle: Text(FlutterI18n.translate(context, "activity_log_store_description")),
-      value: _enabled ?? true,
-      onChanged: _enabled == null ? null : _setEnabled,
-    );
   }
 }

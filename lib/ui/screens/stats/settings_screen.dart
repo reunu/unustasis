@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:easy_dynamic_theme/easy_dynamic_theme.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_i18n/flutter_i18n.dart';
@@ -1228,7 +1227,6 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       ];
 
   List<Widget> _activityLogItems() => [
-        if (kDebugMode)
           ListTile(
             title: Text(FlutterI18n.translate(context, "activity_log_title")),
             onTap: () {
