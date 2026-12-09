@@ -1,4 +1,4 @@
-## Stasis for unu 2.0.10-beta.1
+## Stasis for unu 2.0.10
 
 - Show the activity log, which the year-in-review recap is built from, under Settings.
 - Keep logging activity after a failed write.
