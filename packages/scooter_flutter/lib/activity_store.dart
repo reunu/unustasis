@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
+import 'package:logging/logging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:scooter_core/activity.dart';
 export 'package:scooter_core/activity.dart';
 
-/// Activity persistence retains the legacy immediate enqueue completion, poisoned
-/// failure chain and unqueued clear behavior. Platform location is supplied.
+final _log = Logger('ActivityStore');
+
+/// Activity persistence retains the legacy immediate enqueue completion and
+/// unqueued clear behavior. Platform location is supplied.
 class ActivityStore {
   ActivityStore(
       {required this.checkLocationPermission,
@@ -52,9 +55,15 @@ class ActivityStore {
     // poison the queue. Callers report their own read failures.
     final pendingReadings =
         readings?.then<EventReadings?>((r) => r, onError: (Object _) => null);
+    // A failed write costs only its own entry. The background service keeps
+    // one store for days, so an error must not stop every later write.
     _writeQueue = _writeQueue.then((_) async {
       if (!await isEventLoggingEnabled()) return;
-      locationPermission ??= await checkLocationPermission();
+      try {
+        locationPermission ??= await checkLocationPermission();
+      } catch (e) {
+        locationFailed(e);
+      }
       if (locationPermission == true && location == null) {
         try {
           location = await readLocation();
@@ -83,6 +92,8 @@ class ActivityStore {
       );
       logs.add(entry.toJsonString());
       await prefs.setStringList(_eventLogsKey, logs);
+    }).catchError((Object e, StackTrace stack) {
+      _log.warning('Could not log $eventType', e, stack);
     });
   }
 

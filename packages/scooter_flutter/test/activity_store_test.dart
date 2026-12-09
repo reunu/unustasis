@@ -96,40 +96,36 @@ void main() {
     await store.pendingWrites;
     expect(prefs.logs, hasLength(1));
   });
-  test('write failures poison the queue even if caller observes pendingWrites',
-      () async {
+  test('a failed write loses only its own entry', () async {
     prefs.failure = StateError('disk');
-    final first = store.logEvent(eventType: EventType.lock);
-    await expectLater(store.pendingWrites, throwsStateError);
-    await first;
-    prefs.failure = null;
-    final next = store.logEvent(eventType: EventType.unlock);
-    await expectLater(store.pendingWrites, throwsStateError);
-    await next;
+    await store.logEvent(eventType: EventType.lock, scooterId: 'A');
+    await store.pendingWrites;
     expect(prefs.logs, isEmpty);
-    expect(locations, 1);
+    prefs.failure = null;
+    await store.logEvent(eventType: EventType.unlock, scooterId: 'B');
+    await store.pendingWrites;
+    expect((await store.getEventLogs()).map((e) => e.scooterId), ['B']);
   });
-  test(
-      'permission failures poison queue; location acquisition failures alone are caught',
+  test('permission and location failures still log the event without location',
       () async {
     store = ActivityStore(
         preferences: prefs,
         checkLocationPermission: () async => throw StateError('permission'),
         readLocation: () async => const LatLng(1, 2),
         locationFailed: errors.add);
-    store.logEvent(eventType: EventType.lock);
-    await expectLater(store.pendingWrites, throwsStateError);
-    expect(errors, isEmpty);
-    expect(prefs.logs, isEmpty);
+    await store.logEvent(eventType: EventType.lock);
+    await store.pendingWrites;
+    expect(errors, hasLength(1));
+    expect((await store.getEventLogs()).single.location, isNull);
     store = ActivityStore(
         preferences: prefs,
         checkLocationPermission: () async => true,
         readLocation: () async => throw StateError('location'),
         locationFailed: errors.add);
-    await store.logEvent(eventType: EventType.lock);
+    await store.logEvent(eventType: EventType.unlock);
     await store.pendingWrites;
-    expect(errors, hasLength(1));
-    expect((await store.getEventLogs()).single.location, isNull);
+    expect(errors, hasLength(2));
+    expect((await store.getEventLogs()).last.location, isNull);
   });
   test(
       'each store has its own queue and cached permission; no singleton imposed by shared runtime',
