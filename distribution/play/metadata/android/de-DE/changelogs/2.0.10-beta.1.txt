@@ -1,0 +1,1 @@
+Das Aktivitätsprotokoll, aus dem der Jahresrückblick entsteht, ist jetzt in den Einstellungen zu finden. Die Protokollierung bricht nach einem fehlgeschlagenen Schreibvorgang nicht mehr ab, und es gehen keine Einträge mehr verloren, wenn App und Hintergrunddienst gleichzeitig protokollieren.
