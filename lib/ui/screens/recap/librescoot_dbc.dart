@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lottie/lottie.dart';
+import 'package:video_player/video_player.dart';
 
 /// The dashboard (DBC) mockup from the librescoot.org hero: the bezel with
 /// its status dots, then the same boot sequence (power dot, boot logo, boot
@@ -22,6 +22,10 @@ class LibrescootDbc extends StatefulWidget {
   static const logoOn = Duration(milliseconds: 700);
   static const animationOn = Duration(milliseconds: 1500);
 
+  /// Length of images/librescoot/boot-animation.mp4.
+  static const animationLength = Duration(milliseconds: 5400);
+  static const animationKey = ValueKey('librescoot-boot-animation');
+
   /// The site waits 1.5 s after the animation and shows each slide for 4 s;
   /// shorter here so a story page reaches the screenshots.
   static const carouselDelay = Duration(milliseconds: 800);
@@ -34,21 +38,28 @@ class LibrescootDbc extends StatefulWidget {
 
 enum _Phase { off, dot, logo, animation, carousel }
 
-class _LibrescootDbcState extends State<LibrescootDbc> with SingleTickerProviderStateMixin {
-  late final AnimationController _boot = AnimationController(vsync: this)..addStatusListener(_onBootStatus);
+class _LibrescootDbcState extends State<LibrescootDbc> {
+  final _boot = VideoPlayerController.asset(
+    'images/librescoot/boot-animation.mp4',
+    videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+  );
+  late final Future<void> _bootReady = _boot.initialize();
   final _timers = <Timer>[];
   _Phase _phase = _Phase.off;
-  bool _loaded = false;
   int _slide = 0;
 
   @override
   void initState() {
     super.initState();
+    _bootReady.then((_) {
+      if (mounted) setState(() {});
+    }, onError: (Object _) {});
     _after(LibrescootDbc.dotOn, () => _set(_Phase.dot));
     _after(LibrescootDbc.logoOn, () => _set(_Phase.logo));
     _after(LibrescootDbc.animationOn, () {
       _set(_Phase.animation);
-      if (_loaded) _boot.forward(from: 0);
+      _bootReady.then((_) => _boot.play(), onError: (Object _) {});
+      _after(LibrescootDbc.animationLength + LibrescootDbc.carouselDelay, _startCarousel);
     });
   }
 
@@ -58,20 +69,11 @@ class _LibrescootDbcState extends State<LibrescootDbc> with SingleTickerProvider
 
   void _set(_Phase phase) => setState(() => _phase = phase);
 
-  void _onLoaded(LottieComposition composition) {
-    _boot.duration = composition.duration;
-    _loaded = true;
-    if (_phase == _Phase.animation && !_boot.isAnimating) _boot.forward(from: 0);
-  }
-
-  void _onBootStatus(AnimationStatus status) {
-    if (status != AnimationStatus.completed) return;
-    _after(LibrescootDbc.carouselDelay, () {
-      _set(_Phase.carousel);
-      _timers.add(Timer.periodic(LibrescootDbc.slideDuration, (_) {
-        if (mounted) setState(() => _slide = (_slide + 1) % LibrescootDbc.slides.length);
-      }));
-    });
+  void _startCarousel() {
+    _set(_Phase.carousel);
+    _timers.add(Timer.periodic(LibrescootDbc.slideDuration, (_) {
+      if (mounted) setState(() => _slide = (_slide + 1) % LibrescootDbc.slides.length);
+    }));
   }
 
   @override
@@ -149,14 +151,10 @@ class _LibrescootDbcState extends State<LibrescootDbc> with SingleTickerProvider
                     child: Image.asset('images/librescoot/boot-logo.png', fit: BoxFit.cover),
                   ),
                   AnimatedOpacity(
+                    key: LibrescootDbc.animationKey,
                     opacity: _phase == _Phase.animation ? 1 : 0,
                     duration: _phase == _Phase.animation ? Duration.zero : const Duration(milliseconds: 400),
-                    child: Lottie.asset(
-                      'images/librescoot/boot-animation.json',
-                      controller: _boot,
-                      onLoaded: _onLoaded,
-                      fit: BoxFit.cover,
-                    ),
+                    child: _boot.value.isInitialized ? VideoPlayer(_boot) : const SizedBox.shrink(),
                   ),
                   AnimatedOpacity(
                     opacity: _phase == _Phase.carousel ? 1 : 0,

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lottie/lottie.dart';
 import 'package:unustasis/ui/screens/recap/librescoot_dbc.dart';
 
 /// How visible [child] is: the product of every opacity above it.
@@ -26,18 +25,14 @@ void main() {
     expect(_opacityOf(tester, logo), 1, reason: 'boot logo after power-on');
     expect(_opacityOf(tester, firstSlide), 0);
 
-    // Let the Lottie file load, then play through the boot animation (5.4 s).
-    for (var i = 0; i < 20; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-      await tester.pump();
-    }
+    final animation = find.byKey(LibrescootDbc.animationKey);
     await _pumpFor(tester, const Duration(milliseconds: 1000));
     expect(_opacityOf(tester, logo), 0);
-    expect(_opacityOf(tester, find.byType(Lottie)), 1, reason: 'boot animation');
+    expect(tester.widget<AnimatedOpacity>(animation).opacity, 1, reason: 'boot animation');
 
-    // The rest of the animation, the 0.8 s hand-over and the slide fading in.
-    await _pumpFor(tester, const Duration(milliseconds: 6000));
-    expect(_opacityOf(tester, find.byType(Lottie)), 0);
+    // The rest of the 5.4 s animation and the 0.8 s hand-over.
+    await _pumpFor(tester, const Duration(milliseconds: 5800));
+    expect(tester.widget<AnimatedOpacity>(animation).opacity, 0);
     expect(_opacityOf(tester, firstSlide), 1, reason: 'carousel after the animation');
 
     await _pumpFor(tester, LibrescootDbc.slideDuration);
