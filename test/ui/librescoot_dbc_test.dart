@@ -2,47 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unustasis/ui/screens/recap/librescoot_dbc.dart';
 
-/// How visible [child] is: the product of every opacity above it.
-double _opacityOf(WidgetTester tester, Finder child) {
-  final layers =
-      find.ancestor(of: child, matching: find.byWidgetPredicate((w) => w is Opacity || w is AnimatedOpacity));
-  return tester.widgetList(layers).fold(1.0, (v, w) => v * (w is Opacity ? w.opacity : (w as AnimatedOpacity).opacity));
-}
-
 Future<void> _pumpFor(WidgetTester tester, Duration total) async {
   for (var t = Duration.zero; t < total; t += const Duration(milliseconds: 100)) {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
 
+double _opacity(WidgetTester tester, Finder finder) =>
+    tester.widget<Opacity>(find.ancestor(of: finder, matching: find.byType(Opacity)).first).opacity;
+
 void main() {
-  testWidgets('boots like librescoot.org: logo, animation, then screenshots', (tester) async {
+  testWidgets('boots like librescoot.org: power dot, logo, then the animation', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Center(child: SizedBox(width: 348, child: LibrescootDbc()))));
     final logo = find.image(const AssetImage('images/librescoot/boot-logo.png'));
-    final firstSlide = find.image(const AssetImage('images/librescoot/cluster-driving-en.png'));
-
-    await _pumpFor(tester, const Duration(milliseconds: 1000));
-    expect(_opacityOf(tester, logo), 1, reason: 'boot logo after power-on');
-    expect(_opacityOf(tester, firstSlide), 0);
-
     final animation = find.byKey(LibrescootDbc.animationKey);
+
     await _pumpFor(tester, const Duration(milliseconds: 1000));
-    expect(_opacityOf(tester, logo), 0);
-    expect(tester.widget<AnimatedOpacity>(animation).opacity, 1, reason: 'boot animation');
+    expect(_opacity(tester, logo), 1, reason: 'boot logo after power-on');
+    expect(tester.widget<Opacity>(animation).opacity, 0);
 
-    // The rest of the 5.4 s animation and the 0.8 s hand-over.
-    await _pumpFor(tester, const Duration(milliseconds: 5800));
-    expect(tester.widget<AnimatedOpacity>(animation).opacity, 0);
-    expect(_opacityOf(tester, firstSlide), 1, reason: 'carousel after the animation');
+    await _pumpFor(tester, const Duration(milliseconds: 1000));
+    expect(_opacity(tester, logo), 0);
+    expect(tester.widget<Opacity>(animation).opacity, 1, reason: 'boot animation');
 
-    await _pumpFor(tester, LibrescootDbc.slideDuration);
-    expect(_opacityOf(tester, firstSlide), 0, reason: 'next slide');
-  });
-
-  testWidgets('German builds show the German dashboard', (tester) async {
-    await tester
-        .pumpWidget(const MaterialApp(home: Center(child: SizedBox(width: 348, child: LibrescootDbc(german: true)))));
-    expect(find.image(const AssetImage('images/librescoot/cluster-driving-de.png')), findsOneWidget);
-    expect(find.image(const AssetImage('images/librescoot/cluster-driving-en.png')), findsNothing);
+    // The flame keeps flickering for the rest of the page.
+    await _pumpFor(tester, const Duration(seconds: 10));
+    expect(tester.widget<Opacity>(animation).opacity, 1);
   });
 }

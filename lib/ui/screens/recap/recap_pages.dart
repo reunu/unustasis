@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter_i18n/flutter_i18n.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:gal/gal.dart';
@@ -111,8 +110,7 @@ List<RecapPageSpec> buildRecapPages(RecapData data) {
         tone: t.totals,
         duration: const Duration(seconds: 9),
         builder: (c, _) => _UnlocksPage(s, severalScooters: data.scooters.length > 1)),
-    if (data.scooters.length > 1)
-      RecapPageSpec(id: 'scooters', tone: t.totals, builder: (c, _) => _ScootersPage(data)),
+    if (data.scooters.length > 1) RecapPageSpec(id: 'scooters', tone: t.totals, builder: (c, _) => _ScootersPage(data)),
     RecapPageSpec(id: 'days', tone: t.totals, builder: (c, _) => _DaysPage(s)),
   ]);
 
@@ -936,7 +934,7 @@ class _LibrescootPage extends StatelessWidget {
         child: Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: LibrescootDbc(german: FlutterI18n.currentLocale(context)?.languageCode == 'de'),
+            child: const LibrescootDbc(),
           ),
         ),
       ),

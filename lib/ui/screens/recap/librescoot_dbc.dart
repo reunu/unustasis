@@ -4,63 +4,60 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 /// The dashboard (DBC) mockup from the librescoot.org hero: the bezel with
-/// its status dots, then the same boot sequence (power dot, boot logo, boot
-/// animation) handing over to a carousel of dashboard screenshots.
+/// its status dots and the boot sequence (power dot, boot logo, boot
+/// animation), which ends on the flickering flame.
 ///
 /// Artwork © Librescoot contributors, CC BY-NC-SA 4.0 (see
 /// images/librescoot/README.md).
 class LibrescootDbc extends StatefulWidget {
-  const LibrescootDbc({this.german = false, super.key});
-
-  /// Show the German dashboard screenshots.
-  final bool german;
-
-  static const slides = ['cluster-driving', 'map-date-time', 'map-2d-heading', 'map-date-alternate', 'map-roundabout'];
+  const LibrescootDbc({super.key});
 
   /// Boot sequence timings, as on librescoot.org.
   static const dotOn = Duration(milliseconds: 250);
   static const logoOn = Duration(milliseconds: 700);
   static const animationOn = Duration(milliseconds: 1500);
 
-  /// Length of images/librescoot/boot-animation.mp4.
-  static const animationLength = Duration(milliseconds: 5400);
   static const animationKey = ValueKey('librescoot-boot-animation');
-
-  /// The site waits 1.5 s after the animation and shows each slide for 4 s;
-  /// shorter here so a story page reaches the screenshots.
-  static const carouselDelay = Duration(milliseconds: 800);
-
-  static const slideDuration = Duration(seconds: 3);
 
   @override
   State<LibrescootDbc> createState() => _LibrescootDbcState();
 }
 
-enum _Phase { off, dot, logo, animation, carousel }
+enum _Phase { off, dot, logo, animation }
+
+VideoPlayerController _video(String name) =>
+    VideoPlayerController.asset('images/librescoot/$name', videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
 
 class _LibrescootDbcState extends State<LibrescootDbc> {
-  final _boot = VideoPlayerController.asset(
-    'images/librescoot/boot-animation.mp4',
-    videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-  );
-  late final Future<void> _bootReady = _boot.initialize();
+  // The boot animation up to its hold-final marker, then the flame flicker
+  // after it, which loops seamlessly.
+  final _intro = _video('boot-intro.mp4');
+  final _loop = _video('boot-loop.mp4');
+  late final Future<void> _ready =
+      Future.wait([_intro.initialize(), _loop.initialize().then((_) => _loop.setLooping(true))]);
   final _timers = <Timer>[];
   _Phase _phase = _Phase.off;
-  int _slide = 0;
+  bool _looping = false;
 
   @override
   void initState() {
     super.initState();
-    _bootReady.then((_) {
+    _ready.then((_) {
       if (mounted) setState(() {});
     }, onError: (Object _) {});
+    _intro.addListener(_onIntro);
     _after(LibrescootDbc.dotOn, () => _set(_Phase.dot));
     _after(LibrescootDbc.logoOn, () => _set(_Phase.logo));
     _after(LibrescootDbc.animationOn, () {
       _set(_Phase.animation);
-      _bootReady.then((_) => _boot.play(), onError: (Object _) {});
-      _after(LibrescootDbc.animationLength + LibrescootDbc.carouselDelay, _startCarousel);
+      _ready.then((_) => _intro.play(), onError: (Object _) {});
     });
+  }
+
+  void _onIntro() {
+    if (_looping || !_intro.value.isCompleted || !mounted) return;
+    _loop.play();
+    setState(() => _looping = true);
   }
 
   void _after(Duration delay, VoidCallback action) => _timers.add(Timer(delay, () {
@@ -69,19 +66,13 @@ class _LibrescootDbcState extends State<LibrescootDbc> {
 
   void _set(_Phase phase) => setState(() => _phase = phase);
 
-  void _startCarousel() {
-    _set(_Phase.carousel);
-    _timers.add(Timer.periodic(LibrescootDbc.slideDuration, (_) {
-      if (mounted) setState(() => _slide = (_slide + 1) % LibrescootDbc.slides.length);
-    }));
-  }
-
   @override
   void dispose() {
     for (final timer in _timers) {
       timer.cancel();
     }
-    _boot.dispose();
+    _intro.dispose();
+    _loop.dispose();
     super.dispose();
   }
 
@@ -93,7 +84,6 @@ class _LibrescootDbcState extends State<LibrescootDbc> {
 
   @override
   Widget build(BuildContext context) {
-    final language = widget.german ? 'de' : 'en';
     return FittedBox(
       child: Container(
         width: _width,
@@ -150,23 +140,16 @@ class _LibrescootDbcState extends State<LibrescootDbc> {
                     opacity: _phase == _Phase.logo ? 1 : 0,
                     child: Image.asset('images/librescoot/boot-logo.png', fit: BoxFit.cover),
                   ),
-                  AnimatedOpacity(
+                  Opacity(
                     key: LibrescootDbc.animationKey,
                     opacity: _phase == _Phase.animation ? 1 : 0,
-                    duration: _phase == _Phase.animation ? Duration.zero : const Duration(milliseconds: 400),
-                    child: _boot.value.isInitialized ? VideoPlayer(_boot) : const SizedBox.shrink(),
-                  ),
-                  AnimatedOpacity(
-                    opacity: _phase == _Phase.carousel ? 1 : 0,
-                    duration: const Duration(milliseconds: 400),
-                    child: Stack(fit: StackFit.expand, children: [
-                      for (final (i, name) in LibrescootDbc.slides.indexed)
-                        AnimatedOpacity(
-                          opacity: i == _slide ? 1 : 0,
-                          duration: const Duration(milliseconds: 800),
-                          child: Image.asset('images/librescoot/$name-$language.png', fit: BoxFit.cover),
-                        ),
-                    ]),
+                    child: _intro.value.isInitialized
+                        ? Stack(fit: StackFit.expand, children: [
+                            VideoPlayer(_intro),
+                            // The intro's last frame stays underneath until the loop has started.
+                            if (_looping) VideoPlayer(_loop),
+                          ])
+                        : const SizedBox.shrink(),
                   ),
                 ]),
               ),

@@ -1,15 +1,15 @@
 # Librescoot dashboard visuals
 
-The Librescoot dashboard visuals, shown on the Librescoot
-screen of the year in review:
+The Librescoot dashboard visuals, shown on the Librescoot screen of the year in
+review:
 
 - `boot-logo.png`: dashboard boot logo, from https://librescoot.org/
-- `boot-animation.mp4`: the Lottie boot animation
+- `boot-intro.mp4`, `boot-loop.mp4`: the Lottie boot animation
   `recipes-graphics/boot-animation/files/librescoot.json` from
   https://github.com/librescoot/meta-librescoot (December 2026), rendered with
   ThorVG (the revision and loaders of meta-librescoot's thorvg recipe) at
-  600x600 on black, encoded as H.264 at 50 fps
-- `*-en.png`, `*-de.png`: dashboard screenshots, from https://librescoot.org/ (`/images/hero/` and `/images/hero/de/`)
+  600x600 on black, encoded as H.264 at 50 fps. The intro is frames 0-299, up
+  to the `hold-final` marker; the loop is the marker's frames 300-539.
 
 © Librescoot contributors. Licensed under Creative Commons
 Attribution-NonCommercial-ShareAlike 4.0 (CC BY-NC-SA 4.0), see
