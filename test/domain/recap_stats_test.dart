@@ -258,6 +258,17 @@ void main() {
     });
   });
 
+  test('unlocks are counted per scooter', () {
+    final stats = computeRecapStats([
+      _e(EventType.unlock, DateTime(2026, 3, 1, 8), id: 'A'),
+      _e(EventType.lock, DateTime(2026, 3, 1, 9), id: 'A'),
+      _e(EventType.unlock, DateTime(2026, 3, 2, 8), id: 'A'),
+      _e(EventType.unlock, DateTime(2026, 3, 3, 8), id: 'B'),
+      _e(EventType.lock, DateTime(2026, 3, 3, 9), id: 'C'),
+    ], now: now);
+    expect(stats.unlocksByScooter, {'A': 2, 'B': 1});
+  });
+
   test('mock year is a commuter with plenty for every screen', () {
     final log = generateMockRecapLog(scooterId: 'MOCK', now: now);
     final stats = computeRecapStats(log, now: now);

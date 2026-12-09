@@ -70,6 +70,7 @@ class RecapStats {
     required this.partial,
     required this.mainScooterId,
     required this.totalUnlocks,
+    required this.unlocksByScooter,
     required this.unlocksPerDay,
     required this.longestStreak,
     required this.busiestDay,
@@ -99,6 +100,9 @@ class RecapStats {
   final String? mainScooterId;
 
   final int totalUnlocks;
+
+  /// Unlocks per scooter ID, for scooters with at least one unlock.
+  final Map<String, int> unlocksByScooter;
 
   /// Unlocks per local calendar day, keyed by local midnight.
   final Map<DateTime, int> unlocksPerDay;
@@ -289,6 +293,10 @@ RecapStats computeRecapStats(List<LogEntry> log, {required DateTime now, int yea
   String? mainScooterId;
   for (final entry in perScooter.entries) {
     if (mainScooterId == null || entry.value > perScooter[mainScooterId]!) mainScooterId = entry.key;
+  }
+  final unlocksByScooter = <String, int>{};
+  for (final u in unlocks) {
+    unlocksByScooter.update(u.scooterId, (c) => c + 1, ifAbsent: () => 1);
   }
 
   // --- Time -----------------------------------------------------------------
@@ -502,6 +510,7 @@ RecapStats computeRecapStats(List<LogEntry> log, {required DateTime now, int yea
     partial: partial,
     mainScooterId: mainScooterId,
     totalUnlocks: total,
+    unlocksByScooter: unlocksByScooter,
     unlocksPerDay: perDay,
     longestStreak: streak,
     busiestDay: busiest,

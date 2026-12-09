@@ -107,7 +107,12 @@ List<RecapPageSpec> buildRecapPages(RecapData data) {
   pages.addAll([
     // Long enough for the button burst (6.4 s) to finish with a calm moment after.
     RecapPageSpec(
-        id: 'unlocks', tone: t.totals, duration: const Duration(seconds: 9), builder: (c, _) => _UnlocksPage(s)),
+        id: 'unlocks',
+        tone: t.totals,
+        duration: const Duration(seconds: 9),
+        builder: (c, _) => _UnlocksPage(s, severalScooters: data.scooters.length > 1)),
+    if (data.scooters.length > 1)
+      RecapPageSpec(id: 'scooters', tone: t.totals, builder: (c, _) => _ScootersPage(data)),
     RecapPageSpec(id: 'days', tone: t.totals, builder: (c, _) => _DaysPage(s)),
   ]);
 
@@ -219,6 +224,29 @@ class _ScooterFill extends StatelessWidget {
       );
 }
 
+/// Every ridden scooter side by side, or just the main one.
+class _ScooterFills extends StatelessWidget {
+  const _ScooterFills(this.colors, {this.lightsOn = false});
+  final List<int> colors;
+  final bool lightsOn;
+
+  @override
+  Widget build(BuildContext context) => colors.length == 1
+      ? _ScooterFill(colors.single, lightsOn: lightsOn)
+      : Row(children: [
+          for (final color in colors) Expanded(child: _ScooterFill(color, lightsOn: lightsOn)),
+        ]);
+}
+
+/// The scooter's name, or "Your 2 scooters" when several were ridden.
+String _scooterNames(BuildContext context, RecapData data) => data.scooters.length > 1
+    ? rt(context, 'recap_scooters_count', {'count': recapNumber(context, data.scooters.length)})
+    : data.scooterName ?? rt(context, 'recap_scooter_fallback');
+
+/// Colors of the scooters shown as artwork: up to three ridden ones.
+List<int> _shownScooterColors(RecapData data) =>
+    data.scooters.length < 2 ? [data.scooterColor] : [for (final scooter in data.scooters.take(3)) scooter.color];
+
 /// The scooter's lights coming on in order: DRL first, then the high beam.
 class _ScooterLightsOn extends StatelessWidget {
   const _ScooterLightsOn(this.scooter);
@@ -281,7 +309,7 @@ class _TitlePage extends StatelessWidget {
       'start': recapShortDate(context, s.windowStart),
       'end': recapShortDate(context, end),
     });
-    return _Page(eyebrow: data.scooterName ?? rt(context, 'recap_scooter_fallback'), children: [
+    return _Page(eyebrow: _scooterNames(context, data), children: [
       RecapReveal(
           child: Text(rt(context, 'recap_title_headline', {'year': '$recapYear'}), style: recapBig(context, size: 60))),
       const SizedBox(height: 4),
@@ -290,7 +318,7 @@ class _TitlePage extends StatelessWidget {
         child: Text(rt(context, 'recap_title_subline'), style: recapLead(context)),
       ),
       Expanded(
-        child: RecapReveal(delay: const Duration(milliseconds: 600), child: _ScooterFill(data.scooterColor)),
+        child: RecapReveal(delay: const Duration(milliseconds: 600), child: _ScooterFills(_shownScooterColors(data))),
       ),
       Center(child: Text(range, style: recapCaption(context))),
       if (data.mock) ...[
@@ -311,15 +339,17 @@ class _TitlePage extends StatelessWidget {
 // --- Totals -------------------------------------------------------------------
 
 class _UnlocksPage extends StatelessWidget {
-  const _UnlocksPage(this.s);
+  const _UnlocksPage(this.s, {required this.severalScooters});
   final RecapStats s;
+  final bool severalScooters;
 
   @override
   Widget build(BuildContext context) => Stack(children: [
         // It rains the home screen's unlock buttons.
         const Positioned.fill(child: PowerButtonRain()),
         _Page(eyebrow: rt(context, 'recap_section_totals'), children: [
-          Text(rt(context, 'recap_unlocks_before'), style: recapLead(context)),
+          Text(rt(context, severalScooters ? 'recap_unlocks_before_plural' : 'recap_unlocks_before'),
+              style: recapLead(context)),
           const SizedBox(height: 8),
           CountUp(value: s.totalUnlocks, format: (v) => recapNumber(context, v), style: recapBig(context, size: 96)),
           const SizedBox(height: 8),
@@ -327,6 +357,59 @@ class _UnlocksPage extends StatelessWidget {
               style: recapLead(context)),
         ]),
       ]);
+}
+
+/// How the unlocks split between the scooters, for riders with more than one.
+class _ScootersPage extends StatelessWidget {
+  const _ScootersPage(this.data);
+  final RecapData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = data.stats.totalUnlocks;
+    final shown = data.scooters.take(4).toList();
+    final most = shown.map((scooter) => scooter.unlocks).reduce(math.max);
+    return _Page(eyebrow: rt(context, 'recap_section_totals'), children: [
+      Text(rt(context, 'recap_scooters_title'), style: recapBig(context, size: 40)),
+      const SizedBox(height: 24),
+      for (final (i, scooter) in shown.indexed) ...[
+        RecapReveal(
+          delay: Duration(milliseconds: 300 + 400 * i),
+          child: _Card(
+            child: Row(children: [
+              _scooterImage(scooter.color, height: 72),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(scooter.name,
+                      style: recapLead(context).copyWith(fontWeight: FontWeight.w800), overflow: TextOverflow.ellipsis),
+                  Text(
+                    recapNumber(context, scooter.unlocks),
+                    style: Theme.of(context)
+                        .textTheme
+                        .headlineSmall!
+                        .copyWith(color: recapFg(context), fontWeight: FontWeight.w800),
+                  ),
+                  Text(rt(context, 'recap_scooters_share', {'percent': recapPercent(context, scooter.unlocks / total)}),
+                      style: recapCaption(context)),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: scooter.unlocks / most,
+                      child: Container(height: 6, color: recapFg(context)),
+                    ),
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    ]);
+  }
 }
 
 class _DaysPage extends StatelessWidget {
@@ -1198,14 +1281,14 @@ class _SummaryCard extends StatelessWidget {
           Expanded(
             child: Text(
               rt(context, 'recap_summary_header', {
-                'name': data.scooterName ?? rt(context, 'recap_scooter_fallback'),
+                'name': _scooterNames(context, data),
                 'year': '$recapYear',
               }),
               style: recapLead(context).copyWith(fontSize: 18, fontWeight: FontWeight.w900),
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          _scooterImage(data.scooterColor, height: 56),
+          for (final color in _shownScooterColors(data)) _scooterImage(color, height: 56),
         ]),
         const SizedBox(height: 12),
         if (profile != null)
@@ -1304,7 +1387,7 @@ class _OutroPage extends StatelessWidget {
           empty ? rt(context, 'recap_empty_body') : rt(context, 'recap_outro_subtitle', {'next': '${recapYear + 1}'}),
           style: recapLead(context),
         ),
-        Expanded(child: _ScooterFill(data.scooterColor, lightsOn: true)),
+        Expanded(child: _ScooterFills(_shownScooterColors(data), lightsOn: true)),
         PrimaryButton(
           text: rt(context, 'recap_close'),
           onPressed: () => Navigator.of(context).maybePop(),

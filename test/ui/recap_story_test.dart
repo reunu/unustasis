@@ -20,8 +20,14 @@ import '../support/inline_asset_bundle.dart';
 
 final _now = DateTime(2026, 12, 2, 12);
 
-RecapData _data({bool maps = false, bool librescoot = false, bool empty = false, List<int> colors = const []}) =>
+RecapData _data(
+        {bool maps = false,
+        bool librescoot = false,
+        bool empty = false,
+        List<int> colors = const [],
+        List<RecapScooter> scooters = const []}) =>
     RecapData(
+      scooters: scooters,
       stats: computeRecapStats(empty ? const [] : generateMockRecapLog(scooterId: 'MOCK', now: _now), now: _now),
       scooterName: 'Rosie',
       scooterColor: 3,
@@ -64,6 +70,34 @@ void main() {
     expect(noMaps, isNot(contains('home')));
     expect(noMaps, contains('librescoot'), reason: 'shown for stock firmware too');
     expect(buildRecapPages(_data(empty: true)).map((p) => p.id), ['title', 'empty']);
+  });
+
+  testWidgets('several scooters are counted together and get their own page', (tester) async {
+    final data = _data(scooters: const [
+      RecapScooter(name: 'Rosie', color: 3, unlocks: 300),
+      RecapScooter(name: 'Blue', color: 5, unlocks: 100),
+    ]);
+    final ids = buildRecapPages(data).map((p) => p.id).toList();
+    expect(ids.sublist(1, 4), ['unlocks', 'scooters', 'days']);
+    expect(buildRecapPages(_data()).map((p) => p.id), isNot(contains('scooters')));
+
+    await _pump(tester, data);
+    expect(find.text('Your 2 scooters'), findsOneWidget);
+    await _next(tester);
+    expect(find.text('You unlocked your scooters'), findsOneWidget);
+    await _next(tester);
+    expect(find.text('Split between your scooters'), findsOneWidget);
+    expect(find.text('Rosie'), findsOneWidget);
+    expect(find.text('Blue'), findsOneWidget);
+    final percent = (300 / data.stats.totalUnlocks * 100).round();
+    expect(find.text('$percent % of your unlocks'), findsOneWidget);
+
+    final pages = buildRecapPages(data);
+    for (var i = 3; i < pages.length; i++) {
+      await _next(tester);
+      expect(tester.takeException(), isNull, reason: pages[i].id);
+    }
+    expect(find.text('Thanks for riding.'), findsOneWidget);
   });
 
   testWidgets('plays every page on a phone screen without layout errors', (tester) async {

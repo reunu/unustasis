@@ -52,6 +52,14 @@ class RecapAvailability {
   }
 }
 
+/// A saved scooter that was unlocked in the recap window.
+class RecapScooter {
+  const RecapScooter({required this.name, required this.color, required this.unlocks});
+  final String name;
+  final int color;
+  final int unlocks;
+}
+
 /// What the recap screens need besides the stats themselves.
 class RecapData {
   const RecapData({
@@ -64,9 +72,15 @@ class RecapData {
     this.placeNames = const {},
     this.scooterColors = const [],
     this.anyLibrescoot = false,
+    this.scooters = const [],
   });
 
   final RecapStats stats;
+
+  /// Saved scooters unlocked in the window, main scooter first, then by
+  /// unlocks. Scooters no longer saved still count in the stats but are not
+  /// named.
+  final List<RecapScooter> scooters;
 
   /// Color indices of the saved scooters, main scooter first, used as page
   /// backgrounds.
@@ -128,8 +142,18 @@ Future<RecapData> loadRecap({
         if (!d.nameInferred && d.name != null && d.name!.trim().isNotEmpty) RecapNamedSpot(d.location, d.name!.trim()),
     if (useMockData) ...mockRecapDestinations(),
   ];
+  final ridden = stats.unlocksByScooter.entries.where((e) => savedScooters.containsKey(e.key)).toList()
+    ..sort((a, b) {
+      if (a.key == stats.mainScooterId) return -1;
+      if (b.key == stats.mainScooterId) return 1;
+      return b.value.compareTo(a.value);
+    });
   return RecapData(
     stats: stats,
+    scooters: [
+      for (final e in ridden)
+        RecapScooter(name: savedScooters[e.key]!.name, color: savedScooters[e.key]!.color, unlocks: e.value),
+    ],
     scooterName: scooter?.name,
     scooterColor: scooter?.color ?? 1,
     isLibrescoot: scooter?.isLibrescoot == true,
