@@ -125,8 +125,20 @@ jobs:
 
       # Play takes the bundle; the APK is for the GitHub release, so people can
       # sideload without going through the store.
-      - run: flutter build appbundle --release --dart-define=SUNSHINE_BATTERY_REGISTRATION_ENABLED=true --build-number=${{ steps.version.outputs.code }}
-      - run: flutter build apk --release --dart-define=SUNSHINE_BATTERY_REGISTRATION_ENABLED=true --build-number=${{ steps.version.outputs.code }}
+      #
+      # Like iOS, the version name drops a -beta/-rc suffix, so a beta build
+      # promoted to production shows a plain x.y.z. The version code tells
+      # builds apart.
+      - name: Build Android bundle and APK
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          for target in appbundle apk; do
+            flutter build "$target" --release \
+              --dart-define=SUNSHINE_BATTERY_REGISTRATION_ENABLED=true \
+              --build-name="${VERSION%%-*}" \
+              --build-number=${{ steps.version.outputs.code }}
+          done
 
       - uses: actions/upload-artifact@v6
         with:
