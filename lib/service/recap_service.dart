@@ -19,7 +19,7 @@ const recapSeenKey = 'recap${recapYear}Seen';
 class RecapAvailability {
   RecapAvailability._();
 
-  /// True while the home-screen dot should call attention to the recap.
+  /// True until the recap has been opened; the home-screen pill stands out until then.
   static final ValueNotifier<bool> unseen = ValueNotifier(false);
   static bool _loaded = false;
 

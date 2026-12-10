@@ -51,16 +51,16 @@ class RecapEntryCard extends StatelessWidget {
   }
 }
 
-/// Small dot next to the scooter name on the home screen until the recap
-/// has been opened.
-class RecapDot extends StatefulWidget {
-  const RecapDot({super.key});
+/// Pill in the home screen's top row that opens the year in review. Once
+/// the recap has been opened it shrinks to a muted play icon.
+class RecapPill extends StatefulWidget {
+  const RecapPill({super.key});
 
   @override
-  State<RecapDot> createState() => _RecapDotState();
+  State<RecapPill> createState() => _RecapPillState();
 }
 
-class _RecapDotState extends State<RecapDot> {
+class _RecapPillState extends State<RecapPill> {
   @override
   void initState() {
     super.initState();
@@ -68,20 +68,43 @@ class _RecapDotState extends State<RecapDot> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-        valueListenable: RecapAvailability.unseen,
-        builder: (context, unseen, _) => unseen
-            ? Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Semantics(
-                  label: FlutterI18n.translate(context, 'recap_entry_subtitle'),
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle),
+  Widget build(BuildContext context) {
+    if (!RecapAvailability.isAvailable()) return const SizedBox.shrink();
+    final color = Theme.of(context).colorScheme.onSurface;
+    return ValueListenableBuilder<bool>(
+      valueListenable: RecapAvailability.unseen,
+      builder: (context, unseen, _) => Semantics(
+        button: true,
+        label: FlutterI18n.translate(context, 'recap_entry_title', translationParams: {'year': '$recapYear'}),
+        excludeSemantics: true,
+        child: unseen
+            ? Material(
+                color: Colors.transparent,
+                shape: StadiumBorder(side: BorderSide(color: color, width: 1.25)),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => RecapScreen.open(context),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 3, 12, 3),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.play_arrow_rounded, size: 16, color: color),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$recapYear',
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelMedium
+                            ?.copyWith(color: color, fontWeight: FontWeight.w800),
+                      ),
+                    ]),
                   ),
                 ),
               )
-            : const SizedBox.shrink(),
-      );
+            : IconButton(
+                icon: Icon(Icons.play_circle_outline_rounded, color: color.withValues(alpha: 0.45)),
+                onPressed: () => RecapScreen.open(context),
+              ),
+      ),
+    );
+  }
 }

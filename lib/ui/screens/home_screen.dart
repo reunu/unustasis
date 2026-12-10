@@ -37,6 +37,7 @@ import 'package:unustasis/ui/widgets/snowfall.dart';
 import 'package:unustasis/ui/widgets/clouds.dart';
 import 'package:unustasis/ui/widgets/grassscape.dart';
 import 'package:unustasis/ui/widgets/wide_layout.dart';
+import 'package:unustasis/service/recap_service.dart';
 import 'package:unustasis/ui/widgets/recap_entry.dart';
 import 'package:unustasis/ui/screens/navigation_screen.dart';
 
@@ -313,8 +314,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
+                      const Positioned(
+                        top: 0,
+                        height: 48,
+                        left: 64,
+                        right: 64,
+                        child: Center(child: RecapPill()),
+                      ),
                       Padding(
-                        padding: const EdgeInsets.only(top: 40, bottom: 8),
+                        // More room above the name while the recap pill is shown.
+                        padding: EdgeInsets.only(top: RecapAvailability.isAvailable() ? 56 : 40, bottom: 8),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           mainAxisSize: MainAxisSize.max,
@@ -366,7 +375,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      const RecapDot(),
                                       const SizedBox(width: 16),
                                       const Icon(
                                         Icons.arrow_forward_ios_rounded,
