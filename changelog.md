@@ -1,7 +1,8 @@
-## Stasis for unu 2.0.10
+## Stasis for unu 2.0.11-beta.1
 
-- Show the activity log, which the year-in-review recap is built from, under Settings.
-- Keep logging activity after a failed write.
-- Stop losing activity entries when the app and its background service log at the same time.
+- Count rides from all your scooters in the year in review, with a page showing how your unlocks split between them.
+- Open the year in review from the home screen.
+- Show the current Librescoot boot animation in the year in review.
+- Fill the progress bar on the year in review's last page.
 
 Available features depend on the scooter hardware and installed firmware.

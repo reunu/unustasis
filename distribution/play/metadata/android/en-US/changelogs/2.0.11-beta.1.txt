@@ -1,0 +1,1 @@
+The year in review now counts rides from all your scooters and shows how your unlocks split between them. It can be opened from the home screen, shows the current Librescoot boot animation, and its last page fills the progress bar.
