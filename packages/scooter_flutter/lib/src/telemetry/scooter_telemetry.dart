@@ -413,16 +413,16 @@ class ScooterTelemetry {
       SessionConnection connection, CharacteristicRepository repository) async {
     bool current() =>
         _current(connection) && identical(_repository, repository);
-    if (identity.isLibrescoot == true) {
-      await identity.refreshImxVersion(repository, isCurrent: current);
-      if (!current()) return;
-      final imxVersion = identity.imxVersion;
-      if (imxVersion != null) {
-        // Only a librescoot system answers with a version over usock.
-        _log.info('nRF ${identity.nrfVersion} runs a $imxVersion system');
-      } else {
-        _log.info('No system version answer; keeping the firmware identity');
-      }
+    await identity.refreshImxVersion(repository, isCurrent: current);
+    if (!current()) return;
+    final imxVersion = identity.imxVersion;
+    if (imxVersion != null) {
+      // Only a librescoot system answers with a version over usock, whatever
+      // the nRF build string says.
+      _log.info('nRF ${identity.nrfVersion} runs a $imxVersion system');
+      identity.isLibrescoot = true;
+    } else if (identity.isLibrescoot == true) {
+      _log.info('No system version answer; keeping the firmware identity');
     }
     effects.cachePatch(connection.id,
         TelemetryCachePatch(isLibrescoot: identity.isLibrescoot));

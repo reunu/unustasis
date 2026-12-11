@@ -782,7 +782,7 @@ void main() {
 
   test('stock firmware is never reported for its missing extended channel',
       () async {
-    final h = _Harness();
+    final h = _Harness(imxVersion: null);
     addTearDown(h.dispose);
     final r = await h.connect('A');
     _firmware(r, 'stock');
@@ -801,7 +801,7 @@ void main() {
   });
 
   test('stock firmware disables all capabilities without probes', () async {
-    final h = _Harness();
+    final h = _Harness(imxVersion: null);
     addTearDown(h.dispose);
     final r = await h.connect('A');
     _firmware(r, 'stock');
@@ -812,6 +812,18 @@ void main() {
     // cached from a librescoot session of its own.
     expect(h.effects.patches.first.$2.isLibrescoot, false);
     expect(h.effects.patches.last.$2.supportsAlarmControl, false);
+  });
+
+  test('a system that answers its version is librescoot whatever the nRF says',
+      () async {
+    final h = _Harness();
+    addTearDown(h.dispose);
+    final r = await h.connect('A');
+    _firmware(r, 'stock');
+    await _flush();
+
+    expect(h.telemetry.identity.isLibrescoot, true);
+    expect(h.queries, _queryOrder);
   });
 
   test('iMX version does not leak between scooter connections', () async {
