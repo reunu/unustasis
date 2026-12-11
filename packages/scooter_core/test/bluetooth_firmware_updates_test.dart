@@ -18,6 +18,8 @@ void main() {
       'testing-20260803',
       'testing-20260803T235959',
       'nightly-20260804T000000',
+      'v1.4.2 (wrynose)',
+      'nightly-20260804T000000 (wrynose)',
       'testing-20280229T120000',
     ]) {
       test('$version qualifies',
@@ -44,6 +46,8 @@ void main() {
       'v1.2.0+',
       'v1.2.0+build..x',
       'v1.2.0junk',
+      'v1.1.0 (wrynose)',
+      'v1.4.2 (wrynose) junk',
       'release-v1.2.0',
       'nightly-20260802',
       'testing-20260802T235959',

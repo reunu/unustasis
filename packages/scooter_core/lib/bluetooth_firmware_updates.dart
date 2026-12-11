@@ -1,11 +1,12 @@
 /// Whether the MDB OS version supports firmware updates over Bluetooth.
 ///
 /// Use the MDB version, never the dashboard or nRF version. Unknown/custom
-/// versions fail closed. Stable releases require >=1.2.0; nightly/testing
+/// versions fail closed. A trailing release codename, as in `v1.4.2 (wrynose)`,
+/// is ignored. Stable releases require >=1.2.0; nightly/testing
 /// builds require a valid date on or after 2026-08-03.
 bool supportsBluetoothFirmwareUpdates(String? mdbVersion) {
   if (mdbVersion == null) return false;
-  final version = mdbVersion.trim();
+  final version = mdbVersion.replaceFirst(RegExp(r'\s+\([^()]*\)$'), '').trim();
   final dated = RegExp(
           r'^(nightly|testing)-(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2}))?$')
       .firstMatch(version);
