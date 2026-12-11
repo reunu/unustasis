@@ -15,7 +15,9 @@ export 'package:scooter_core/ota_update.dart';
 
 /// Distribution URL, HTTP transport and channel selection are app policy.
 abstract interface class UpdateReleaseProvider {
-  Future<List<FirmwareRelease>> fetchIndex(String channel);
+  /// The channel's legacy index, or with [versioned] its `/releases/v2/` index.
+  Future<List<FirmwareRelease>> fetchIndex(String channel, {bool versioned = false});
+  Future<FirmwareFeedPins> fetchFeedPins();
   Future<UpdateBundleDownload> fetchBundle(FirmwareAsset asset);
 }
 
@@ -199,7 +201,7 @@ class UpdateController extends ChangeNotifier {
       phase = UpdatePlanPhase.fetchingIndex;
       _changed();
       if (!current()) return;
-      final releases = await provider.fetchIndex(channel);
+      final releases = await _fetchReleases(channel, mdb, dbc);
       if (!current()) return;
       final nextPlan = UpdatePlanner.buildPlan(
           releases: releases,
@@ -376,5 +378,17 @@ class UpdateController extends ChangeNotifier {
       _log.warning('Deleting corrupt bundle failed: $e');
     }
     throw 'Downloaded bundle is corrupt (checksum mismatch), please retry';
+  }
+
+  /// Releases from the index the scooter's own updater would read, limited
+  /// to what each board can install.
+  Future<List<FirmwareRelease>> _fetchReleases(String channel, String? mdb, String? dbc) async {
+    final pins = await provider.fetchFeedPins();
+    if (!pins.usesVersionedFeed(mdb)) return provider.fetchIndex(channel);
+    return FirmwareFeedPins.eligible(
+      await provider.fetchIndex(channel, versioned: true),
+      mdbCapabilities: pins.capabilities(mdb),
+      dbcCapabilities: pins.capabilities(dbc),
+    );
   }
 }

@@ -15,17 +15,24 @@ class AppUpdateReleaseProvider implements UpdateReleaseProvider {
   AppUpdateReleaseProvider({http.Client Function()? clientFactory}) : _clientFactory = clientFactory ?? http.Client.new;
 
   @override
-  Future<List<FirmwareRelease>> fetchIndex(String channel) async {
-    final response = await httpsGet(
-      Uri.parse('$releasesBase/$channel.json'),
-    ).timeout(const Duration(seconds: 15));
+  Future<List<FirmwareRelease>> fetchIndex(String channel, {bool versioned = false}) async {
+    final body = await _fetchJson(versioned ? 'v2/$channel.json' : '$channel.json');
+    return [
+      for (final entry in body as List<dynamic>)
+        FirmwareRelease.fromJson(entry as Map<String, dynamic>)
+    ];
+  }
+
+  @override
+  Future<FirmwareFeedPins> fetchFeedPins() async =>
+      FirmwareFeedPins.fromJson(await _fetchJson('v2/bridge.json') as Map<String, dynamic>);
+
+  Future<Object?> _fetchJson(String path) async {
+    final response = await httpsGet(Uri.parse('$releasesBase/$path')).timeout(const Duration(seconds: 15));
     if (response.statusCode != 200) {
       throw UpdateHttpError(response.statusCode, index: true);
     }
-    return [
-      for (final entry in jsonDecode(response.body) as List<dynamic>)
-        FirmwareRelease.fromJson(entry as Map<String, dynamic>)
-    ];
+    return jsonDecode(response.body);
   }
 
   @override

@@ -23,11 +23,16 @@ class FirmwareAsset {
   /// install error after a full BLE transfer.
   final String sha256;
 
+  /// Capabilities the versioned feed's `ota` metadata says installing this
+  /// asset needs; null when the asset carries no OTA metadata.
+  final List<String>? requires;
+
   const FirmwareAsset({
     required this.name,
     required this.url,
     required this.size,
     this.sha256 = "",
+    this.requires,
   });
 
   bool get isDelta => name.endsWith(".delta");
@@ -42,6 +47,10 @@ class FirmwareAsset {
       url: url,
       size: (json["size"] as num?)?.toInt() ?? 0,
       sha256: json["sha256"] as String? ?? "",
+      requires: switch (json["ota"]) {
+        {"requires": final List<dynamic> requires} => [for (final r in requires) if (r is String) r],
+        _ => null,
+      },
     );
   }
 }
