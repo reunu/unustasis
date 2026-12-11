@@ -1,0 +1,1 @@
+Das Firmware-Update per Bluetooth wird wieder angeboten, auch bei Librescoot 1.4, das einen Codenamen hinter der Version meldet.

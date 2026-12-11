@@ -1,0 +1,1 @@
+Bluetooth firmware updates are offered again on Librescoot 1.4 releases that report a codename after the version.
