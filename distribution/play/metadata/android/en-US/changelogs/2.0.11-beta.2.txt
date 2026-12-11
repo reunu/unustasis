@@ -1,0 +1,1 @@
+Bluetooth firmware updates work again for scooters on Librescoot 1.4.3 and newer, which moved to a new update feed. The year in review also counts rides from all your scooters and opens from the home screen.

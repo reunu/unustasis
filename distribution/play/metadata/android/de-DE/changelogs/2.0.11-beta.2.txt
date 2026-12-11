@@ -1,0 +1,1 @@
+Firmware-Updates über Bluetooth funktionieren wieder für Roller mit Librescoot 1.4.3 und neuer, die auf einen neuen Update-Feed umgestellt haben. Außerdem zählt der Jahresrückblick die Fahrten aller deiner Roller und lässt sich vom Startbildschirm aus öffnen.
