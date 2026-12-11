@@ -1,0 +1,1 @@
+Roller mit Librescoot werden wieder erkannt, auch wenn ihre Bluetooth-Firmware das nicht meldet. Navigation und Librescoot-Schaltfläche erscheinen dann wieder. Außerdem funktionieren Firmware-Updates für Librescoot 1.4.3 und neuer.

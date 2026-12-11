@@ -1,0 +1,1 @@
+Scooters running Librescoot are recognized again even when their Bluetooth firmware does not say so, so the navigation and Librescoot buttons show up. Firmware updates for Librescoot 1.4.3 and newer work too.
