@@ -1,0 +1,30 @@
+name: Submit App Store release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Marketing version to submit, e.g. 2.0.11
+        required: true
+        type: string
+      build_number:
+        description: Exact processed iOS build number for that version
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Submit the iOS version for review
+        env:
+          APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: python3 .github/scripts/submit_app_store.py --version "$VERSION" --build-number "$BUILD_NUMBER"

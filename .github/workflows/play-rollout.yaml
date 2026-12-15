@@ -1,0 +1,36 @@
+name: Roll out Play production draft
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Name of the staged production draft to roll out, e.g. 2.0.11
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rollout:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: google-play-publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/47940350172/locations/global/workloadIdentityPools/github-actions/providers/stasis
+          service_account: stasis-play-publisher@android-apps-508215.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+      - name: Roll out the draft
+        env:
+          GOOGLE_OAUTH_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          VERSION: ${{ inputs.version }}
+        run: python3 .github/scripts/rollout_play.py --name "$VERSION"
