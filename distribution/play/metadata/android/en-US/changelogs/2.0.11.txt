@@ -1,0 +1,1 @@
+Bluetooth firmware updates are offered again on Librescoot 1.4.3 and newer, which use a new update feed and report a codename after the version. Librescoot scooters are recognized more reliably, so the navigation and Librescoot buttons show again. The year in review counts rides from all your scooters and opens from the home screen.

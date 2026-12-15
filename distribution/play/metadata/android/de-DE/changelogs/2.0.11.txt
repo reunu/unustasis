@@ -1,0 +1,1 @@
+Firmware-Updates per Bluetooth werden für Librescoot 1.4.3 und neuer wieder angeboten, die einen neuen Update-Feed nutzen und einen Codenamen hinter der Version melden. Librescoot-Roller werden zuverlässiger erkannt, sodass die Navigations- und Librescoot-Schaltflächen wieder erscheinen. Der Jahresrückblick zählt Fahrten all deiner Roller und öffnet sich vom Startbildschirm.
