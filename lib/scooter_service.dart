@@ -199,6 +199,7 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
             autoUnlockAmbiguous: _autoUnlockScootersInRange > 1),
         location: () => lastLocation == null ? null : ActionLocation(lastLocation!.latitude, lastLocation!.longitude),
         effects: _ServiceActionEffects(this));
+    actions.onBlink = _showBlinkers;
     final navigationPreferences = SharedPreferencesAsync();
     navigation = NavigationRuntime(
       loadPending: () => navigationPreferences.getString('pendingNavigation'),
@@ -795,6 +796,20 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
   /// service re-arms it as usual once the scooter is parked again.
   Future<void> disarmAlarm() => actions.disarmAlarm();
   Future<void> blink({required bool left, required bool right}) => actions.blink(left: left, right: right);
+
+  // The blinkers as last set from the app. They count only for as long as the
+  // connection they were set on lasts.
+  ({bool left, bool right}) _blinkers = (left: false, right: false);
+  Object? _blinkersConnection;
+  ({bool left, bool right}) get blinkers =>
+      connected && identical(_blinkersConnection, connectionToken) ? _blinkers : (left: false, right: false);
+
+  void _showBlinkers(bool left, bool right) {
+    _blinkers = (left: left, right: right);
+    _blinkersConnection = connectionToken;
+    notifyListeners();
+  }
+
   Future<void> hazard({int times = 1}) => actions.hazard(times: times);
   Future<void> wakeUp() => actions.wakeUp();
   Future<void> hibernate() => actions.hibernate();

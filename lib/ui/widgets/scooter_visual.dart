@@ -2,11 +2,20 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:shimmer/shimmer.dart';
 
+import '../../domain/scooter_colors.dart';
 import '../../domain/scooter_state.dart';
-import '../theme/theme_helper.dart';
+import 'scooter_3d/scooter_3d_view.dart';
+import 'scooter_visual_flat.dart';
 
+/// The scooter on screen, as a 3D model that mirrors what the real one does.
+///
+/// Disconnected it is a ghostly shell (fading ripples through it while [scanning]). Connected it
+/// appears and leans on its stand, with its light ring on once unlocked. Ready to
+/// drive, it stands upright with the headlight on. An open seat turns it to show
+/// the batteries.
+///
+/// Falls back to [ScooterVisualFlat] where the 3D view cannot run.
 class ScooterVisual extends StatefulWidget {
   final ScooterState? state;
   final bool scanning;
@@ -16,6 +25,35 @@ class ScooterVisual extends StatefulWidget {
   final bool winter;
   final bool aprilFools;
   final bool halloween;
+  final bool seatOpen;
+
+  /// Whether a battery sits in the front and rear slot.
+  final bool primaryBattery;
+  final bool secondaryBattery;
+
+  /// Orthographic projection instead of perspective.
+  final bool isometric;
+
+  /// Brightness of a lit blinker, from 0 to 1.
+  final double blinkerBrightness;
+
+  /// Whether the user can turn the scooter by dragging.
+  final bool interactive;
+
+  /// Roll into view when first shown, instead of appearing out of a ghost.
+  final bool rollIn;
+
+  /// Turn slowly, to show the scooter from all sides.
+  final bool turntable;
+
+  /// Whether the headlight and daytime running light come on with the scooter.
+  final bool headlights;
+
+  /// Only on show, as in onboarding: leaves more room around the scooter.
+  final bool showcase;
+
+  static const defaultIsometric = false;
+  static const defaultBlinkerBrightness = 1.0;
 
   const ScooterVisual({
     required this.state,
@@ -26,345 +64,266 @@ class ScooterVisual extends StatefulWidget {
     this.aprilFools = false,
     this.halloween = false,
     this.color,
+    this.seatOpen = false,
+    this.primaryBattery = false,
+    this.secondaryBattery = false,
+    this.isometric = defaultIsometric,
+    this.blinkerBrightness = defaultBlinkerBrightness,
+    this.interactive = false,
+    this.rollIn = false,
+    this.turntable = false,
+    this.headlights = true,
+    this.showcase = false,
     super.key,
   });
+
+  /// Decodes the pictures that stand in for the model ahead of time, so that one
+  /// can be in the very first frame of a screen that needs it.
+  static void precacheStills() {
+    for (final name in ['ghost_light', 'ghost_dark', 'arrived_light', 'arrived_dark']) {
+      final stream = AssetImage('assets/scooter_3d/$name.webp').resolve(ImageConfiguration.empty);
+      late final ImageStreamListener listener;
+      listener = ImageStreamListener(
+        (image, _) {
+          image.dispose(); // the cache keeps its own
+          stream.removeListener(listener);
+        },
+        onError: (_, __) => stream.removeListener(listener),
+      );
+      stream.addListener(listener);
+    }
+  }
 
   @override
   State<ScooterVisual> createState() => _ScooterVisualState();
 }
 
-// All scooter layers (base, light ring, beam, seasonal overlays) share these
-// dimensions. Pinning the stack to this ratio keeps every layer at its final
-// size from the first frame, instead of growing in as each asset decodes.
-const double _scooterAspectRatio = 866 / 1800;
-
 class _ScooterVisualState extends State<ScooterVisual> {
-  // controls whether the light ring is flickering:
-  // when true the ring is considered hidden (flickering), when false it's visible
+  static const _lightFade = Duration(milliseconds: 1000);
+  static const _blinkPeriod = Duration(milliseconds: 600);
+  static const _blinkFade = Duration(milliseconds: 200);
+
+  bool _failed = false;
+
+  // The light ring flickers around Halloween: while "flickering" it is dimmed.
   bool _ringFlickering = false;
-
-  // current AnimatedOpacity duration for the light ring. We switch this to
-  // a short duration while flickering to get quick blinks, then restore it.
-  Duration _ringOpacityDuration = const Duration(milliseconds: 1000);
-
+  Duration _ringDuration = _lightFade;
   final Random _rand = Random();
+  final List<Timer> _flickerTimers = [];
+  Timer? _nextFlicker;
 
-  // timers scheduled for flicker sequences and the loop timer
-  final List<Timer> _scheduledTimers = [];
-  Timer? _nextLoopTimer;
+  Timer? _blinkTimer;
+  bool _blinkPhase = false;
 
-  bool get _baseOn => widget.state != null && widget.state!.isOn;
+  bool get _on => widget.state?.isOn ?? false;
+  bool get _ready => widget.state == ScooterState.ready;
+  bool get _blinking => widget.blinkerLeft || widget.blinkerRight;
 
   @override
   void initState() {
     super.initState();
-    _ringFlickering = !_baseOn;
-    if (widget.halloween && _baseOn) {
-      // initial spooky flicker immediately
-      _doFlickerSequence();
-    }
+    if (widget.halloween && _on) _flicker();
+    _syncBlinker();
   }
 
   @override
   void didUpdateWidget(covariant ScooterVisual oldWidget) {
     super.didUpdateWidget(oldWidget);
-
-    // If flicker flag changed or power state changed, adjust behavior
-    if (widget.halloween != oldWidget.halloween) {
-      if (widget.halloween && _baseOn) {
-        _doFlickerSequence();
-      } else {
-        _cancelAllFlickers();
-        setState(() {
-          _ringOpacityDuration = const Duration(milliseconds: 1000);
-          _ringFlickering = !_baseOn;
-        });
-      }
+    final wasOn = oldWidget.state?.isOn ?? false;
+    if (widget.halloween != oldWidget.halloween || _on != wasOn) {
+      _stopFlicker();
+      _ringFlickering = false;
+      _ringDuration = _lightFade;
+      if (widget.halloween && _on) _flicker();
     }
-
-    // If scooter turned on while flicker is enabled, start a sequence
-    if (widget.halloween && !_baseOn && oldWidget.state != null && oldWidget.state!.isOn) {
-      // turned off -> ensure ring hidden (inverted -> flickering = true)
-      _cancelAllFlickers();
-      setState(() => _ringFlickering = true);
-    }
-
-    if (widget.halloween && _baseOn && !(oldWidget.state?.isOn ?? false)) {
-      // just turned on
-      _doFlickerSequence();
-    }
-
-    // If flicker is disabled but the base on-state changed, reflect it
-    if (!widget.halloween && _baseOn != (oldWidget.state != null && oldWidget.state!.isOn)) {
-      setState(() => _ringFlickering = !_baseOn);
-    }
+    _syncBlinker();
   }
 
   @override
   void dispose() {
-    _cancelAllFlickers();
+    _stopFlicker();
+    _blinkTimer?.cancel();
     super.dispose();
   }
 
-  void _cancelAllFlickers() {
-    for (var t in _scheduledTimers) {
-      t.cancel();
+  void _syncBlinker() {
+    if (!_blinking) {
+      _blinkTimer?.cancel();
+      _blinkTimer = null;
+      _blinkPhase = false;
+    } else if (_blinkTimer == null) {
+      _blinkPhase = true;
+      _blinkTimer = Timer.periodic(_blinkPeriod, (_) => setState(() => _blinkPhase = !_blinkPhase));
     }
-    _scheduledTimers.clear();
-    _nextLoopTimer?.cancel();
-    _nextLoopTimer = null;
   }
 
-  void _doFlickerSequence() {
-    // cancel any pending timers for an ongoing sequence
-    for (var t in _scheduledTimers) {
-      t.cancel();
+  void _stopFlicker() {
+    for (final timer in _flickerTimers) {
+      timer.cancel();
     }
-    _scheduledTimers.clear();
+    _flickerTimers.clear();
+    _nextFlicker?.cancel();
+  }
 
-    // If scooter not on, don't flicker
-    if (!_baseOn) return;
-
-    // number of toggles for the spooky launch effect
-    final toggles = 6 + _rand.nextInt(6); // 6..11 toggles
-
-    // cumulative delay tracker
-    int cumulative = 0;
-
+  /// A burst of quick toggles, repeated every 10 to 30 seconds.
+  void _flicker() {
+    _stopFlicker();
+    final toggles = 6 + _rand.nextInt(6);
+    var elapsed = 0;
     for (var i = 0; i < toggles; i++) {
-      final ms = 1 + _rand.nextInt(300); // 1..349 ms between toggles
-      cumulative += ms;
-      final t = Timer(Duration(milliseconds: cumulative), () {
-        if (!mounted) return;
+      elapsed += 1 + _rand.nextInt(300);
+      _flickerTimers.add(Timer(Duration(milliseconds: elapsed), () {
         setState(() {
-          // fast opacity during toggles
-          _ringOpacityDuration = Duration(
-            milliseconds: 60 + _rand.nextInt(140),
-          );
+          _ringDuration = Duration(milliseconds: 60 + _rand.nextInt(140));
           _ringFlickering = !_ringFlickering;
         });
-      });
-      _scheduledTimers.add(t);
+      }));
     }
-
-    // After sequence ends, restore stable visibility and duration
-    cumulative += 200;
-    final restore = Timer(Duration(milliseconds: cumulative), () {
-      if (!mounted) return;
+    _flickerTimers.add(Timer(Duration(milliseconds: elapsed + 200), () {
       setState(() {
-        _ringOpacityDuration = const Duration(milliseconds: 1000);
-        _ringFlickering = false; // settle to visible when on (inverted)
+        _ringDuration = _lightFade;
+        _ringFlickering = false;
       });
-      // schedule next loop in 10..30 seconds
-      _scheduleNextLoop();
-    });
-    _scheduledTimers.add(restore);
+      _nextFlicker = Timer(Duration(seconds: 10 + _rand.nextInt(21)), _flicker);
+    }));
   }
 
-  void _scheduleNextLoop() {
-    _nextLoopTimer?.cancel();
-    final seconds = 10 + _rand.nextInt(21); // 10..30
-    _nextLoopTimer = Timer(Duration(seconds: seconds), () {
-      if (!mounted) return;
-      if (!widget.halloween || !_baseOn) return;
-      _doFlickerSequence();
-    });
+  static Map<String, Object> _light(double level, Duration fade) => {'v': level, 'ms': fade.inMilliseconds};
+
+  Map<String, Object?> _scene(BuildContext context) {
+    final state = widget.state;
+    final ghost = state == null || state == ScooterState.disconnected || state == ScooterState.linking;
+    final on = _on ? 1.0 : 0.0;
+    final blink = _blinkPhase ? widget.blinkerBrightness : 0.0;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return {
+      'presence': ghost ? 'ghost' : 'solid',
+      'pulse': ghost && (widget.scanning || state == ScooterState.linking),
+      'upright': _ready,
+      // Switched on: the hover model leaves the floor.
+      'powered': _on,
+      // Wheels turn while it drives. Not on a screen covered by another one,
+      // nor where the scooter is only on show.
+      'driving': _ready && !widget.showcase && TickerMode.valuesOf(context).enabled,
+      'seatOpen': widget.seatOpen,
+      'battery1': widget.primaryBattery,
+      'battery2': widget.secondaryBattery,
+      'paint': scooterColors[widget.aprilFools ? 9 : widget.color ?? 1]?.simpleName ?? 'white',
+      'isometric': widget.isometric,
+      'arrive': widget.rollIn,
+      'spin': widget.turntable,
+      'showcase': widget.showcase,
+      'dark': dark,
+      'ghostColor': dark ? '#9fb4cc' : '#7b8798',
+      'reduceMotion': MediaQuery.disableAnimationsOf(context),
+      'winter': widget.winter,
+      'wings': widget.halloween,
+      'lights': {
+        'drl': _light(!widget.headlights ? 0 : (_ringFlickering ? on * 0.5 : on), _ringDuration),
+        'beam': _light(widget.headlights && _ready ? 1 : 0, _lightFade),
+        'tail': _light(on, _lightFade),
+        'blinkL': _light(widget.blinkerLeft ? blink : 0, _blinkFade),
+        'blinkR': _light(widget.blinkerRight ? blink : 0, _blinkFade),
+        'xmas': _light(on, _lightFade),
+      },
+    };
+  }
+
+  /// A picture of what the model will look like once it has loaded. There are
+  /// two: the ghost head-on, and for onboarding the scooter arrived side-on.
+  /// Anything else gets none, rather than one it would jump away from.
+  Widget? _still(BuildContext context) {
+    // The hover model, chosen or as a prank, has none either.
+    if (widget.isometric || widget.aprilFools || widget.color == 9) return null;
+    final theme = Theme.of(context).brightness == Brightness.dark ? 'dark' : 'light';
+    if (widget.rollIn && widget.turntable && widget.showcase) return _Still.arrived(theme);
+    if (widget.rollIn || widget.turntable || widget.showcase) return null;
+    return _Still.ghost(theme);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        if (widget.halloween)
-          AnimatedOpacity(
-            opacity: widget.state == ScooterState.disconnected ? 0 : 1,
-            duration: const Duration(milliseconds: 500),
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 700, maxHeight: 300),
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 80.0),
-                child: Image(
-                  fit: BoxFit.contain,
-                  image: AssetImage(
-                    "images/decoration/wings.webp",
-                  ),
-                ),
-              ),
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: ConstrainedBox(
-            // max-width instead of a tight width: when the available height is
-            // the limiting factor, AspectRatio must be free to shrink the width
-            // too, or the box gets squashed and the AnimatedCrossFade layers
-            // (which align topStart, unlike plain Images) drift off-center.
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.of(context).size.width * 0.55,
-            ),
-            child: AspectRatio(
-              aspectRatio: _scooterAspectRatio,
-              child: Stack(
-                alignment: Alignment.center,
-                fit: StackFit.expand,
-                children: [
-                  AnimatedCrossFade(
-                    duration: const Duration(milliseconds: 500),
-                    firstChild: Shimmer.fromColors(
-                      baseColor: context.isDarkMode ? Colors.black : Colors.black45,
-                      highlightColor: widget.scanning
-                          ? Colors.transparent
-                          : context.isDarkMode
-                              ? Colors.black
-                              : Colors.black45,
-                      enabled: widget.scanning,
-                      direction: ShimmerDirection.ltr,
-                      period: const Duration(seconds: 2),
-                      child: const Image(
-                        image: AssetImage("images/scooter/disconnected.webp"),
-                      ),
-                    ),
-                    secondChild: Image(
-                      // keep showing the previous scooter while the new color decodes
-                      gaplessPlayback: true,
-                      image: AssetImage(
-                        "images/scooter/base_${widget.aprilFools ? 9 : widget.color ?? 1}.webp",
-                      ),
-                    ),
-                    crossFadeState: widget.state == ScooterState.disconnected
-                        ? CrossFadeState.showFirst
-                        : CrossFadeState.showSecond,
-                  ),
-                  if (widget.winter && widget.state != ScooterState.disconnected)
-                    AnimatedCrossFade(
-                      duration: const Duration(milliseconds: 500),
-                      firstChild: const Image(
-                        image: AssetImage(
-                          "images/scooter/seasonal/winter_on.webp",
-                        ),
-                      ),
-                      secondChild: const Image(
-                        image: AssetImage(
-                          "images/scooter/seasonal/winter_off.webp",
-                        ),
-                      ),
-                      crossFadeState: widget.state != null && widget.state!.isOn
-                          ? CrossFadeState.showFirst
-                          : CrossFadeState.showSecond,
-                    ),
-                  AnimatedOpacity(
-                    opacity: (widget.state != null && widget.state!.isOn) ? (_ringFlickering ? 0.5 : 1.0) : 0.0,
-                    duration: _ringOpacityDuration,
-                    child: const Image(
-                      image: AssetImage("images/scooter/light_ring.webp"),
-                    ),
-                  ),
-                  AnimatedOpacity(
-                    opacity: widget.state == ScooterState.ready ? 1.0 : 0.0,
-                    duration: const Duration(milliseconds: 1000),
-                    child: const Image(
-                      image: AssetImage("images/scooter/light_beam.webp"),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
+    if (_failed) {
+      return ScooterVisualFlat(
+        state: widget.state,
+        scanning: widget.scanning,
+        blinkerLeft: widget.blinkerLeft,
+        blinkerRight: widget.blinkerRight,
+        color: widget.color,
+        winter: widget.winter,
+        aprilFools: widget.aprilFools,
+        halloween: widget.halloween,
+      );
+    }
+    return Scooter3DView(
+      scene: _scene(context),
+      interactive: widget.interactive,
+      onFailed: () => setState(() => _failed = true),
+      placeholder: _still(context),
     );
-    //BlinkerWidget(blinkerLeft: blinkerLeft, blinkerRight: blinkerRight),
-  }
-
-  IconData stateIcon() {
-    if (widget.scanning) {
-      return Icons.wifi_tethering;
-    }
-    switch (widget.state) {
-      case ScooterState.standby:
-        return Icons.power_settings_new;
-      case ScooterState.off:
-        return Icons.block;
-      case ScooterState.parked:
-        return Icons.local_parking;
-      case ScooterState.shuttingDown:
-        return Icons.settings_power;
-      case ScooterState.ready:
-        return Icons.check_circle;
-      case ScooterState.hibernating:
-        return Icons.bedtime;
-      default:
-        return Icons.error;
-    }
   }
 }
 
-class BlinkerWidget extends StatefulWidget {
-  final bool blinkerLeft;
-  final bool blinkerRight;
+/// A picture of the model, rendered by the viewer itself and placed where the
+/// viewer draws it, so that the model can take its place without a jump. All
+/// the numbers here are measured from the viewer and have to follow it.
+class _Still extends StatelessWidget {
+  const _Still._(this.asset, this.place);
 
-  const BlinkerWidget({
-    required this.blinkerLeft,
-    required this.blinkerRight,
-    super.key,
-  });
-
-  @override
-  State<BlinkerWidget> createState() => _BlinkerWidgetState();
-}
-
-class _BlinkerWidgetState extends State<BlinkerWidget> {
-  bool _showBlinker = true;
-
-  // Timer to toggle the image every second
-  late Timer _timer;
-
-  @override
-  void initState() {
-    super.initState();
-
-    var anyBlinker = widget.blinkerLeft || widget.blinkerRight;
-
-    if (anyBlinker) {
-      _timer = Timer.periodic(const Duration(milliseconds: 600), (Timer t) {
-        setState(() => _showBlinker = !_showBlinker);
+  /// The ghost shell head-on.
+  factory _Still.ghost(String theme) => _Still._('ghost_$theme', (view) {
+        // 1134 units high on a view 1280 high, never wider than 0.876 of the
+        // view, and a touch above the middle.
+        const aspect = 686 / 1134;
+        final height = min(view.height * 1134 / 1280, view.width * 0.876 / aspect);
+        return Rect.fromCenter(
+          center: view.center(Offset(0, -height * 0.01)),
+          width: height * aspect,
+          height: height,
+        );
       });
-    }
-  }
+
+  /// The scooter side-on where the welcome screen's entrance ends.
+  factory _Still.arrived(String theme) => _Still._('arrived_$theme', (view) {
+        // First where the scooter itself is drawn. In a tall view its width
+        // limits it, to a share that shrinks a little as the view gets taller.
+        const aspect = 1.407;
+        final share = (0.913 - 0.04 * (view.height / view.width - 0.967)).clamp(0.88, 0.915);
+        final width = min(view.width * share, view.height * 0.699 * aspect);
+        final scooter = Rect.fromCenter(
+          center: view.center(Offset(-0.0017 * view.width, 0.003 * width / aspect)),
+          width: width,
+          height: width / aspect,
+        );
+        // The picture also holds the floor shadow, which reaches further.
+        final dark = theme == 'dark';
+        return Rect.fromLTWH(
+          scooter.left - width * (dark ? 0.0445 : 0.0417),
+          scooter.top,
+          width * (dark ? 1.0911 : 1.0869),
+          width * 0.7516,
+        );
+      });
+
+  final String asset;
+
+  /// Where the picture goes in a view of the given size.
+  final Rect Function(Size view) place;
 
   @override
-  void dispose() {
-    // Cancel the timer to avoid memory leaks
-    _timer.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const blinkerDuration = Duration(milliseconds: 200);
-
-    var showBlinkerLeft = _showBlinker && widget.blinkerLeft;
-    var showBlinkerRight = _showBlinker && widget.blinkerRight;
-
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        AnimatedOpacity(
-          opacity: showBlinkerLeft ? 1.0 : 0.0,
-          duration: blinkerDuration,
-          child: const Image(
-            image: AssetImage("images/scooter/blinker_l.webp"),
-          ),
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, space) => Stack(
+          children: [
+            Positioned.fromRect(
+              rect: place(space.biggest),
+              child: Image.asset(
+                'assets/scooter_3d/$asset.webp',
+                fit: BoxFit.fill,
+                filterQuality: FilterQuality.medium,
+                gaplessPlayback: true,
+              ),
+            ),
+          ],
         ),
-        AnimatedOpacity(
-          opacity: showBlinkerRight ? 1.0 : 0.0,
-          duration: blinkerDuration,
-          child: const Image(
-            image: AssetImage("images/scooter/blinker_r.webp"),
-          ),
-        ),
-      ],
-    );
-  }
+      );
 }

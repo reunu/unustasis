@@ -60,7 +60,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _batteryPromptScheduled = false;
   bool _batteryPromptShowing = false;
   bool _batteryPromptHandled = false;
-  bool _hazards = false;
   double _navigationDragDistance = 0;
   StreamSubscription<core.HandlebarWarning>? _warningSubscription;
   ScooterService? _warningService;
@@ -164,17 +163,6 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  void _flashHazards(int times) async {
-    setState(() {
-      _hazards = true;
-    });
-    await Future.delayed(Duration(milliseconds: 600 * times));
-    if (!mounted) return;
-    setState(() {
-      _hazards = false;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     if (!_authenticated) {
@@ -210,6 +198,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     return Scaffold(
       extendBodyBehindAppBar: true,
+      // Nothing is typed here. A keyboard left over from the launcher would
+      // otherwise squeeze the screen for a moment while the app opens.
+      resizeToAvoidBottomInset: false,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: context.isDarkMode
             ? const SystemUiOverlayStyle(
@@ -286,6 +277,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
                 onVerticalDragCancel: () => _navigationDragDistance = 0,
                 child: SafeArea(
+                  maintainBottomViewPadding: true,
                   child: Stack(
                     children: [
                       Positioned(
@@ -468,11 +460,22 @@ class _HomeScreenState extends State<HomeScreen> {
                                 scanning: context.select(
                                   (ScooterService service) => service.scanning,
                                 ),
-                                blinkerLeft: _hazards,
-                                blinkerRight: _hazards,
+                                blinkerLeft: context.select((ScooterService service) => service.blinkers.left),
+                                blinkerRight: context.select((ScooterService service) => service.blinkers.right),
                                 winter: _snowing,
                                 aprilFools: _forceHover,
                                 halloween: _fall && context.isDarkMode,
+                                seatOpen: context.select(
+                                  (ScooterService service) => service.vehicle.seatClosed == false,
+                                ),
+                                // An empty slot reports no charge.
+                                primaryBattery: context.select(
+                                  (ScooterService service) => (service.battery.primarySOC ?? 0) > 0,
+                                ),
+                                secondaryBattery: context.select(
+                                  (ScooterService service) => (service.battery.secondarySOC ?? 0) > 0,
+                                ),
+                                interactive: true,
                               ),
                             ),
                             WideContent(
@@ -497,9 +500,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                                           return;
                                                         }
                                                         if (!context.mounted) return;
-                                                        if (context.read<ScooterService>().hazardLocking) {
-                                                          _flashHazards(1);
-                                                        }
                                                       } catch (e, stack) {
                                                         log.severe(
                                                           "Problem opening the seat",
@@ -515,10 +515,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                                       ? () async {
                                                           try {
                                                             await context.read<ScooterService>().unlock();
-                                                            if (context.mounted &&
-                                                                context.read<ScooterService>().hazardLocking) {
-                                                              _flashHazards(2);
-                                                            }
                                                           } catch (e, stack) {
                                                             log.warning('Could not unlock scooter', e, stack);
                                                             if (context.mounted) {
@@ -531,10 +527,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                                       : () async {
                                                           try {
                                                             await context.read<ScooterService>().wakeUpAndUnlock();
-                                                            if (context.mounted &&
-                                                                context.read<ScooterService>().hazardLocking) {
-                                                              _flashHazards(2);
-                                                            }
                                                           } catch (e, stack) {
                                                             log.warning('Could not wake and unlock scooter', e, stack);
                                                             if (context.mounted) {

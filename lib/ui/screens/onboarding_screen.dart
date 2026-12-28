@@ -200,6 +200,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Only naming the scooter needs room for a keyboard. Elsewhere one left
+      // over from the launcher would squeeze the screen while the app opens.
+      resizeToAvoidBottomInset: _step == 6,
       appBar: AppBar(
         // only show back button if this is not initial onboarding
         automaticallyImplyLeading: widget.skipWelcome ? true : false,
@@ -488,11 +491,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
   Widget _onboardingVisual({required int step}) {
     switch (step) {
       case 0:
+        // Welcome: the scooter rolls in and turns slowly.
         return const ScooterVisual(
-          state: ScooterState.disconnected,
+          key: ValueKey('onboarding-welcome'),
+          state: ScooterState.ready,
           scanning: false,
           blinkerLeft: false,
           blinkerRight: false,
+          rollIn: true,
+          turntable: true,
+          headlights: false,
+          showcase: true,
         );
       case 1:
       case 2:
@@ -503,21 +512,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
           controller: _pairingController,
         );
       case 5:
-        return const ScooterVisual(
-          state: ScooterState.ready,
-          scanning: false,
-          blinkerLeft: false,
-          blinkerRight: false,
-        );
       case 6:
+        // One visual for both steps, so the model stays loaded between them.
         return Padding(
-          padding: const EdgeInsets.only(top: 40),
+          padding: EdgeInsets.only(top: step == 6 ? 40 : 0),
           child: ScooterVisual(
-            color: _pendingColor,
+            key: const ValueKey('onboarding-reveal'),
+            color: step == 6 ? _pendingColor : null,
             state: ScooterState.ready,
             scanning: false,
             blinkerLeft: false,
             blinkerRight: false,
+            turntable: step == 6,
+            headlights: false,
+            showcase: true,
           ),
         );
       default:
