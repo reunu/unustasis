@@ -24,6 +24,10 @@ abstract interface class ScooterActionEffects {
   void rssiChanged(int value);
   void failed(Object error, StackTrace stack);
 
+  /// A blinker command reached the scooter, hazard flashes included. The
+  /// scooter itself does not report its blinkers.
+  void blinked(bool left, bool right);
+
   /// Proximity would have unlocked, but more than one scooter with auto-unlock
   /// is in range. Reported once per episode.
   void autoUnlockRefused();
@@ -336,16 +340,12 @@ class ScooterActions {
   Future<void> disarmAlarm() => _command(
       _capture(), (d, r, c) => commands.disarmAlarmCommand(d, r, isCurrent: c));
 
-  /// Told about every blinker command that reached the scooter, hazard flashes
-  /// included. The scooter itself does not report its blinkers.
-  void Function(bool left, bool right)? onBlink;
-
   Future<void> _blink(_Target t, bool left, bool right) async {
     await _command(
         t,
         (d, r, c) => commands.blinkCommand(d, r,
             left: left, right: right, isCurrent: c));
-    onBlink?.call(left, right);
+    effects.blinked(left, right);
   }
   Future<void> blink({required bool left, required bool right}) =>
       _blink(_capture(), left, right);

@@ -18,7 +18,7 @@ import 'package:unustasis/scooter_service.dart';
 import 'package:unustasis/state/battery_state.dart';
 import 'package:unustasis/state/scooter_identity.dart';
 import 'package:unustasis/state/vehicle_status.dart';
-import 'package:unustasis/ui/widgets/scooter_visual.dart';
+import 'package:unustasis/ui/widgets/scooter_3d/scooter_3d_visual.dart';
 
 // No ScooterService constructor, Bluetooth, storage, or background tasks run.
 class _NavigationService extends ChangeNotifier implements ScooterService {
@@ -116,13 +116,13 @@ void main() {
 
   testWidgets('a keyboard left over from opening the app does not move the scooter', (tester) async {
     await pumpHome(tester);
-    final before = tester.getRect(find.byType(ScooterVisual));
+    final before = tester.getRect(find.byType(Scooter3DVisual));
 
     // A keyboard still on its way out when the app is started from a search.
     tester.view.viewInsets = const FakeViewPadding(bottom: 900);
     addTearDown(tester.view.resetViewInsets);
     await tester.pump();
-    expect(tester.getRect(find.byType(ScooterVisual)), before);
+    expect(tester.getRect(find.byType(Scooter3DVisual)), before);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

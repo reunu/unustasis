@@ -199,7 +199,6 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
             autoUnlockAmbiguous: _autoUnlockScootersInRange > 1),
         location: () => lastLocation == null ? null : ActionLocation(lastLocation!.latitude, lastLocation!.longitude),
         effects: _ServiceActionEffects(this));
-    actions.onBlink = _showBlinkers;
     final navigationPreferences = SharedPreferencesAsync();
     navigation = NavigationRuntime(
       loadPending: () => navigationPreferences.getString('pendingNavigation'),
@@ -1115,6 +1114,9 @@ class _ServiceTelemetryEffects implements ScooterTelemetryEffects {
 class _ServiceActionEffects implements ScooterActionEffects {
   _ServiceActionEffects(this.service);
   final ScooterService service;
+  @override
+  void blinked(bool left, bool right) => service._showBlinkers(left, right);
+
   @override
   void acknowledged(ActionEvent event) =>
       acknowledgeAppAction(event, readings: service._readingsFor(event.kind, event.scooterId));

@@ -20,7 +20,7 @@ import 'domain/log_helper.dart';
 import 'flutter/blue_plus_mockable.dart';
 import 'scooter_service.dart';
 import 'ui/widgets/scooter_3d/scooter_3d_engine.dart';
-import 'ui/widgets/scooter_visual.dart';
+import 'ui/widgets/scooter_3d/scooter_3d_visual.dart';
 import 'background/widget_handler.dart';
 
 Future<void> bootstrap() async {
@@ -32,7 +32,7 @@ Future<void> bootstrap() async {
   // The 3D scooter starts loading here, alongside everything below, Bluetooth
   // included. Nothing waits for it: until it is ready a still image stands in.
   Scooter3DEngine.warmUp();
-  ScooterVisual.precacheStills();
+  Scooter3DVisual.precacheStills();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(

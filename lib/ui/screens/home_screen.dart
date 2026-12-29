@@ -27,7 +27,7 @@ import 'package:unustasis/scooter_service.dart';
 import 'package:unustasis/domain/scooter_state.dart';
 import 'package:unustasis/domain/scooter_vehicle_state.dart';
 import 'package:unustasis/domain/scooter_power_state.dart';
-import 'package:unustasis/ui/widgets/scooter_visual.dart';
+import 'package:unustasis/ui/widgets/scooter_3d/scooter_3d_visual.dart';
 import 'package:unustasis/ui/screens/stats/battery_screen.dart';
 import 'package:unustasis/ui/screens/stats/scooter_screen.dart';
 import 'package:unustasis/ui/screens/stats/settings_screen.dart';
@@ -449,7 +449,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             Expanded(
-                              child: ScooterVisual(
+                              child: Scooter3DVisual(
                                 color: context.select<ScooterService, int?>(
                                       (service) => service.identity.color,
                                     ) ??
@@ -499,7 +499,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                                                 context, context.read<ScooterService>())) {
                                                           return;
                                                         }
-                                                        if (!context.mounted) return;
                                                       } catch (e, stack) {
                                                         log.severe(
                                                           "Problem opening the seat",

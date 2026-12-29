@@ -21,7 +21,7 @@ import 'package:unustasis/ui/screens/home_screen.dart';
 import 'package:unustasis/scooter_service.dart';
 import 'package:unustasis/domain/scooter_state.dart';
 import 'package:unustasis/ui/widgets/wide_layout.dart';
-import 'package:unustasis/ui/widgets/scooter_visual.dart';
+import 'package:unustasis/ui/widgets/scooter_3d/scooter_3d_visual.dart';
 import 'package:unustasis/ui/screens/stats/support_screen.dart';
 import 'package:unustasis/ui/screens/battery_tracker_screen.dart';
 
@@ -492,7 +492,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
     switch (step) {
       case 0:
         // Welcome: the scooter rolls in and turns slowly.
-        return const ScooterVisual(
+        return const Scooter3DVisual(
           key: ValueKey('onboarding-welcome'),
           state: ScooterState.ready,
           scanning: false,
@@ -516,7 +516,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
         // One visual for both steps, so the model stays loaded between them.
         return Padding(
           padding: EdgeInsets.only(top: step == 6 ? 40 : 0),
-          child: ScooterVisual(
+          child: Scooter3DVisual(
             key: const ValueKey('onboarding-reveal'),
             color: step == 6 ? _pendingColor : null,
             state: ScooterState.ready,
@@ -529,7 +529,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
           ),
         );
       default:
-        return const ScooterVisual(
+        return const Scooter3DVisual(
           state: ScooterState.disconnected,
           scanning: false,
           blinkerLeft: false,

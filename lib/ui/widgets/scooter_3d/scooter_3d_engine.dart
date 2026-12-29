@@ -186,7 +186,7 @@ class Scooter3DEngine {
         try {
           final model = await _base64Asset('assets/scooter_3d/scooter.glb');
           final light = await _base64Asset('assets/scooter_3d/studio_light.hdr');
-          await _run('load("$model","$light")');
+          await _evaluate('load("$model","$light")');
         } catch (e, stack) {
           _fail('Could not load the model', e, stack);
         }
@@ -206,8 +206,12 @@ class Scooter3DEngine {
     }
   }
 
+  /// Calls into the page once the model is in it, and not before.
   Future<void> _run(String call) async {
-    if (!_ready && !call.startsWith('load(')) return;
+    if (_ready) await _evaluate(call);
+  }
+
+  Future<void> _evaluate(String call) async {
     try {
       await controller?.runJavaScript('window.scooter.$call');
     } catch (e, stack) {

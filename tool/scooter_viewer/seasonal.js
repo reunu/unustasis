@@ -409,7 +409,7 @@ export function createWings(root) {
 
   return {
     // For fitting the camera around them.
-    framing: wings.map(({ sheet }) => ({ node: sheet, hover: false, battery: false, wing: true, points: outline })),
+    framing: wings.map(({ sheet }) => ({ node: sheet, battery: false, wing: true, points: outline })),
     // `open` from 0, folded away, to 1. They unfold by growing out of the
     // sides, so that the camera makes room for them as smoothly as they appear.
     update(open) {

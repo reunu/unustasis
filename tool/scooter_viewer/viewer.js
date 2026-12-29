@@ -42,7 +42,7 @@ const LEVEL_OUT = 40 * DEG;
 const UP = new THREE.Vector3(0, 1, 0);
 const FORWARD = new THREE.Vector3(0, 0, 1);
 const SEAT_OPEN = 75 * DEG;
-const KICKSTAND_FOLD = 98.67 * DEG;
+const KICKSTAND_FOLD = 98.67 * DEG; // positive folds it up and back
 const BATTERY_LIFT = 0.17;
 const WHEEL_RADIUS = 0.114;
 // How fast the wheels turn while driving, in turns a second. A gentle roll, far
@@ -153,7 +153,7 @@ const values = {
 // ---- renderer --------------------------------------------------------------
 
 // AgX as three.js has it, plus the fit to Blender that the model was tuned
-// with (see the model's README, "Colour setting for the app").
+// with.
 function installToneMapping() {
   const chunk = THREE.ShaderChunk.tonemapping_pars_fragment;
   const start = chunk.indexOf('vec3 AgXToneMapping(');
@@ -184,9 +184,7 @@ document.body.appendChild(canvas);
 canvas.addEventListener('webglcontextlost', () => post('error', { message: 'context lost' }));
 
 const scene = new THREE.Scene();
-const perspective = new THREE.PerspectiveCamera(FOV, 1, 0.05, 50);
-const orthographic = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.05, 50);
-let camera = perspective;
+const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 50);
 
 const turntable = new THREE.Group(); // yaw
 const leaner = new THREE.Group(); // roll onto the kickstand
@@ -198,7 +196,6 @@ scene.add(turntable);
 let state = null;
 let model = null;
 let frameRequested = false;
-let framesDrawn = 0;
 let returnTimer = null;
 let stepped = null; // time of the last turntable or ripple step
 let rippled = 0; // seconds spent rippling
@@ -209,6 +206,7 @@ let wheeled = 0; // how far round the wheels have turned while driving
 // still image it shows until then.
 const REVEAL_MS = 200; // the app fades the still image out over the same time
 let announced = false;
+let paintsReady = false;
 
 function announce() {
   if (announced || !state || window.innerWidth <= 1) return;
@@ -221,7 +219,6 @@ function announce() {
     paintsReady = true;
   }));
 }
-let paintsReady = false;
 
 // The app keeps the canvas clear until it starts fading the still image out,
 // so that the two cross-fade over the same time and never add up.
@@ -277,7 +274,6 @@ function frame(now) {
 
   apply();
   renderer.render(scene, camera);
-  framesDrawn++;
   announce();
   if (values.wipe.value >= 1) endWipe();
   if (moving || running) requestFrame();
@@ -321,7 +317,7 @@ const ghostMaterial = new THREE.ShaderMaterial({
     varying vec3 vView;
     varying float vAlong;
     void main() {
-      vec3 view = isOrthographic ? vec3( 0.0, 0.0, 1.0 ) : normalize( vView );
+      vec3 view = normalize( vView );
       float rim = pow( 1.0 - abs( dot( normalize( vNormal ), view ) ), 1.5 );
       float shell = face + 0.55 * rim;
       float wave = 0.5 + 0.5 * cos( 6.28318 * ( vAlong / ${RIPPLE_LENGTH.toFixed(3)} - phase ) );
@@ -353,7 +349,7 @@ function occludable(material, reach) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float reach;')
       .replace('#include <project_vertex>', `#include <project_vertex>
-        vec3 toViewer = isOrthographic ? vec3( 0.0, 0.0, 1.0 ) : normalize( -mvPosition.xyz );
+        vec3 toViewer = normalize( -mvPosition.xyz );
         vec4 nearer = projectionMatrix * vec4( mvPosition.xyz + toViewer * reach, 1.0 );
         gl_Position.z = nearer.z / nearer.w * gl_Position.w;`);
   };
@@ -610,8 +606,6 @@ async function buildModel(gltf, environment) {
     });
     return points;
   };
-  // Positive folds it up and back, see the model's README.
-  const foldSign = 1;
   foldBy(0);
   const contact = standVertices()
     .filter((p) => p.x > 0.05)
@@ -623,7 +617,6 @@ async function buildModel(gltf, environment) {
   // The outline of every part, for fitting the camera around the scooter.
   const framing = solids.map((mesh) => ({
     node: mesh,
-    hover: !!nodeOf(mesh, (n) => n === 'Hover_Parts'),
     battery: !!nodeOf(mesh, (n) => n.startsWith('Battery_')),
     points: outline(mesh.geometry),
     // The zoom goes by a wheel as it stands, not as it turns: its furthest
@@ -654,7 +647,7 @@ async function buildModel(gltf, environment) {
     wheels,
     root, solids, shells, glows, spills, overlays, lamps, batteries, paintable,
     hidden: [...hidden, spring.node],
-    stand, standRest, foldSign, leanAngle, spring,
+    stand, standRest, leanAngle, spring,
     seat, seatRest: seat.quaternion.clone(), seatBin: byName('Seat_Bin'), hoverParts,
     hoverDrop, hoverGlow, hoverGlowOpacity,
     framing, shadow,
@@ -719,7 +712,7 @@ function apply() {
   turntable.rotation.y = THREE.MathUtils.lerp(FRONT.yaw, REAR_QUARTER.yaw, view)
     + values.userYaw.value + values.spin.value + (values.side.value * Math.PI) / 2;
   // Rolling in along its own forward axis, wheels turning with the distance.
-  const travelled = values.roll.value * Math.max(1.4, camera.userData.aspect || 1);
+  const travelled = values.roll.value * Math.max(1.4, camera.aspect);
   leaner.position.z = -travelled;
   // Switched off, the hover model rests on the floor. Floating, it bobs.
   const floating = hover ? values.hover.value : 0;
@@ -734,7 +727,7 @@ function apply() {
   }
   leaner.rotation.z = hover ? 0 : -m.leanAngle * values.lean.value;
   m.stand.quaternion.copy(m.standRest).multiply(
-    tmpQ.setFromAxisAngle(X, m.foldSign * KICKSTAND_FOLD * values.stand.value),
+    tmpQ.setFromAxisAngle(X, KICKSTAND_FOLD * values.stand.value),
   );
   m.seat.quaternion.copy(m.seatRest).multiply(tmpQ.setFromAxisAngle(X, SEAT_OPEN * values.seat.value));
 
@@ -923,8 +916,7 @@ function applyGlows(presence) {
     const extras = node.userData;
     node.parent.getWorldQuaternion(parentQ);
     node.parent.localToWorld(position.copy(node.position));
-    if (camera.isOrthographicCamera) camera.getWorldDirection(toCamera).negate();
-    else toCamera.copy(camera.position).sub(position).normalize();
+    toCamera.copy(camera.position).sub(position).normalize();
     const d = facing.fromArray(extras.facing || [0, 0, 1]).applyQuaternion(parentQ).normalize().dot(toCamera);
     const flat = FLAT_HALOS.test(node.name);
     // The tail glow is gone before the view is side-on, where it would stand
@@ -967,6 +959,12 @@ function applyGlows(presence) {
   }
 }
 
+// Where the camera looks down from: its usual height, moved by the user's drag.
+function viewElevation() {
+  const usual = THREE.MathUtils.lerp(FRONT.elevation, REAR_QUARTER.elevation, values.view.value);
+  return THREE.MathUtils.clamp(usual + values.userPitch.value, 0, TOP_VIEW);
+}
+
 // Fits and centres the scooter as it stands right now, so it is as large as the
 // view allows: the camera closes in head-on and backs off as it turns sideways.
 //
@@ -974,12 +972,6 @@ function applyGlows(presence) {
 // keeps looking at it the way it looks at the upright one, so only the picture
 // tilts and nothing hidden behind the front, such as the rear grab bar, peeks
 // out from one side.
-// Where the camera looks down from: its usual height, moved by the user's drag.
-function viewElevation() {
-  const usual = THREE.MathUtils.lerp(FRONT.elevation, REAR_QUARTER.elevation, values.view.value);
-  return THREE.MathUtils.clamp(usual + values.userPitch.value, 0, TOP_VIEW);
-}
-
 function frameCamera() {
   const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
   const view = values.view.value;
@@ -1050,8 +1042,6 @@ function frameCamera() {
     return [right, back.clone().cross(right), back];
   };
 
-  perspective.userData.aspect = orthographic.userData.aspect = aspect;
-  camera = state?.isometric ? orthographic : perspective;
   const fillY = state?.showcase || state?.spin ? SHOWCASE_HEIGHT : FILL_HEIGHT;
 
   // Head-on and from behind the picture is centred between top and bottom, and
@@ -1063,9 +1053,7 @@ function frameCamera() {
   const far = tall / (2 * Math.tan((FOV * DEG) / 2) * fillY);
   const middle = (yaw) => {
     const [, up, back] = axes(yaw);
-    const depth = camera === perspective
-      ? (p) => Math.max(far - (p.dot(back) - aim.dot(back)), far / 2)
-      : () => 1;
+    const depth = (p) => Math.max(far - (p.dot(back) - aim.dot(back)), far / 2);
     let offset = 0;
     for (let pass = 0; pass < 3; pass++) {
       let low = null;
@@ -1092,8 +1080,8 @@ function frameCamera() {
     .addScaledVector(up, THREE.MathUtils.lerp(ends, sides, turned(yaw)))
     .add(seatShift);
 
-  // How far off the camera (or, without perspective, how big the frame) has to
-  // be for everything to fit with the turntable at `yaw`.
+  // How far off the camera has to be for everything to fit with the turntable
+  // at `yaw`.
   const need = (yaw, points = leaning) => {
     const basis = axes(yaw);
     const [right, up, back] = basis;
@@ -1106,9 +1094,7 @@ function frameCamera() {
     for (const p of points) {
       const across = Math.abs(p.dot(right) - x);
       const along = Math.abs(p.dot(up) - y);
-      most = Math.max(most, camera === perspective
-        ? p.dot(back) - z + Math.max(across / tanX, along / tanY)
-        : Math.max(along / fillY, across / (aspect * fillX)));
+      most = Math.max(most, p.dot(back) - z + Math.max(across / tanX, along / tanY));
     }
     return most;
   };
@@ -1121,12 +1107,12 @@ function frameCamera() {
     const [right, , back] = basis;
     const target = targetAt(REAR_QUARTER.yaw, basis);
     const [x, z] = [target.dot(right), target.dot(back)];
-    const distance = camera === perspective ? need(REAR_QUARTER.yaw) : 1;
+    const distance = need(REAR_QUARTER.yaw);
     let left = Infinity;
     let rightmost = -Infinity;
     for (const p of leaning) {
       // Nearer points reach further across the picture.
-      const across = (p.dot(right) - x) / (camera === perspective ? distance - (p.dot(back) - z) : 1);
+      const across = (p.dot(right) - x) / (distance - (p.dot(back) - z));
       left = Math.min(left, across);
       rightmost = Math.max(rightmost, across);
     }
@@ -1166,12 +1152,8 @@ function frameCamera() {
   const basis = axes(yaw);
   const target = targetAt(yaw, basis).applyMatrix4(turntable.matrixWorld);
   const back = basis[2].applyQuaternion(turntable.quaternion);
-  if (camera === perspective) {
-    camera.aspect = aspect;
-  } else {
-    Object.assign(camera, { left: -reach * aspect, right: reach * aspect, top: reach, bottom: -reach });
-  }
-  camera.position.copy(target).addScaledVector(back, camera === perspective ? reach : 10);
+  camera.aspect = aspect;
+  camera.position.copy(target).addScaledVector(back, reach);
   camera.lookAt(target);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
@@ -1180,23 +1162,6 @@ function frameCamera() {
 function isShown(part) {
   for (let o = part.node; o && o !== model.root; o = o.parent) if (!o.visible) return false;
   return true;
-}
-
-// Where the solid scooter ends up on screen, as fractions of the view from
-// -1 to 1. Used to check that nothing is cut off.
-function bounds() {
-  const box = new THREE.Box2();
-  const vertex = new THREE.Vector3();
-  scene.updateMatrixWorld(true);
-  for (const part of model.framing) {
-    if (!isShown(part)) continue;
-    const position = part.node.geometry.attributes.position;
-    for (let i = 0; i < position.count; i++) {
-      vertex.fromBufferAttribute(position, i).applyMatrix4(part.node.matrixWorld).project(camera);
-      box.expandByPoint(vertex);
-    }
-  }
-  return [box.min.x, box.min.y, box.max.x, box.max.y];
 }
 
 // ---- state changes ---------------------------------------------------------
@@ -1236,7 +1201,7 @@ function update(next) {
   }
   move('presence', solid ? 1 : 0, 500);
   // What it already is when a screen first shows it, without a movement.
-  const change = (ms_) => (previous ? ms_ : 0);
+  const change = (duration) => (previous ? duration : 0);
   move('hover', !solid || next.upright || next.powered ? 1 : 0, change(700), { curve: ease.inOut });
   move('winter', next.winter ? 1 : 0, change(500));
   move('wings', next.wings ? 1 : 0, change(500));
@@ -1540,10 +1505,6 @@ async function load(glbBase64, hdrBase64) {
     warmUp();
     mark('warm');
     resize();
-    if (state) {
-      paint(state.paint);
-      requestFrame();
-    }
     post('ready', { ms: Math.round(performance.now() - started), steps });
   } catch (error) {
     post('error', { message: String(error?.stack || error) });
@@ -1557,14 +1518,5 @@ window.scooter = {
   release,
   reset,
   reveal,
-  bounds,
-  stats: () => ({
-    framesDrawn,
-    calls: renderer.info.render.calls,
-    triangles: renderer.info.render.triangles,
-    textures: renderer.info.memory.textures,
-    lean: model?.leanAngle / DEG,
-    foldSign: model?.foldSign,
-  }),
 };
 post('boot', {});
