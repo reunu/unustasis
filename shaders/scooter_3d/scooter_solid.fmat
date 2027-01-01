@@ -5,6 +5,7 @@ material {
   culling: none,
   directional_light: false,
   parameters: [
+    { type: vec2, name: view, default: [1, 1] },
     { type: vec3, name: color, default: [1, 1, 1] },
     { type: vec3, name: emissive, default: [0, 0, 0] },
     { type: float, name: metallic, default: 0 },
@@ -95,6 +96,7 @@ fragment {
     highp float along =
         dot(GetWorldPosition(), normalize(vec3(0.35, 1.0, 0.0)));
     float alpha = material_params.opacity *
+        ScooterRim(material_params.view) *
         (1.0 - smoothstep(material_params.wipe.x - material_params.wipe.y,
                           material_params.wipe.x + material_params.wipe.y,
                           along));

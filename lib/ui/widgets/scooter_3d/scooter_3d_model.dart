@@ -178,10 +178,6 @@ class Scooter3DModel {
   /// How far the hover model has to come down to rest on the floor.
   late final double _hoverDrop;
 
-  /// What fades at the rim of the view, and how large that was last time.
-  final List<Scooter3DMaterial> _faded = [];
-  ui.Size? _size;
-
   Scooter3DLook? _painted;
   (double, double) _sweep = (0, 0.7);
   String? _shadowPose;
@@ -196,6 +192,7 @@ class Scooter3DModel {
       EnvironmentMap.fromEquirectImageAsset(assetPath: 'assets/scooter_3d/studio_light.hdr'),
     ).wait;
     model.scene
+      ..features = Scooter3DShaders.lighting
       ..environment = light
       ..toneMapping = ToneMappingMode.linear
       // What lies on the same surface says itself which of it is on top.
@@ -220,12 +217,12 @@ class Scooter3DModel {
     final materials = file.extras('materials');
     _hoverParts = _named('Hover_Parts')..localTransform = Matrix4.identity();
 
-    _ghost = await Scooter3DMaterial.load('ghost', layered: true);
+    _ghost = await Scooter3DMaterial.load(Scooter3DShaders.ghost, layered: true);
     // The headlight is flat and faces the viewer, which would leave it looking
     // like a hole in the shell. It gets more body; everything else is shared.
-    _lensGhost = await Scooter3DMaterial.load('ghost', layered: true);
+    _lensGhost = await Scooter3DMaterial.load(Scooter3DShaders.ghost, layered: true);
     _lensGhost.parameters.setFloat('face', 0.36);
-    final depth = await Scooter3DMaterial.load('depth');
+    final depth = await Scooter3DMaterial.load(Scooter3DShaders.depth);
 
     final variants = MaterialsVariantsComponent.of(root)!;
     final meshes = [
@@ -313,7 +310,6 @@ class Scooter3DModel {
       ground: _ground,
     );
     _turntable.add(_shadow.floor);
-    _faded.addAll(_shadow.materials);
   }
 
   static Iterable<Node> _everything(Node root) sync* {
@@ -359,11 +355,10 @@ class Scooter3DModel {
 
   Future<_Glow> _glow(Node node, MeshPrimitive primitive, {required double order}) async {
     final source = primitive.material as UnlitMaterial;
-    final material = await Scooter3DMaterial.load('glow', layered: true)
+    final material = await Scooter3DMaterial.load(Scooter3DShaders.glow, layered: true)
       ..renderOrder = order;
     if (source.baseColorTexture case final texture?) material.parameters.setTextureSource('color_map', texture);
     primitive.material = material;
-    _faded.add(material);
     node
       ..frustumCulled = false
       ..localTransform = Matrix4.identity();
@@ -587,8 +582,6 @@ class Scooter3DModel {
     );
     winter.glows.forEach(scene.add);
     _winter = winter;
-    _faded.addAll(winter.glowMaterials);
-    _size = null;
   }
 
   // ---- paint ---------------------------------------------------------------
@@ -706,12 +699,7 @@ class Scooter3DModel {
   /// it from in a view that is [size] pixels large.
   PerspectiveCamera show(Scooter3DMotion motion, ui.Size size) {
     final aspect = size.isEmpty ? 1.0 : size.aspectRatio;
-    if (size != _size) {
-      _size = size;
-      for (final material in _faded) {
-        material.parameters.setVec2('view', Vector2(size.width, size.height));
-      }
-    }
+    Scooter3DMaterial.view = Vector2(size.width, size.height);
     final look = motion.look ?? const Scooter3DLook(solid: false);
     final presence = motion.presence.value;
     final hovers = look.hovers;
@@ -771,8 +759,8 @@ class Scooter3DModel {
     if (motion.wipe.value < 1) {
       final height = mixed(_sweep.$1, _sweep.$2, motion.wipe.value);
       for (final part in _parts) {
-        if (part.next != null)
-          part.paints!.values.followedBy(_customs).forEach((p) => p.sweeping.sweep(height, _wipeSoft));
+        if (part.next == null) continue;
+        part.paints!.values.followedBy(_customs).forEach((p) => p.sweeping.sweep(height, _wipeSoft));
       }
     }
 

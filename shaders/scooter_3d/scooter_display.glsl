@@ -40,8 +40,8 @@ highp vec3 ScooterTone(highp vec3 color) {
   return clamp(color, 0.0, 1.0);
 }
 
-// The floor shadow and the glows reach further than the scooter does. They fade
-// at the rim of the view, [view] pixels large, and so never end in a hard line.
+// Everything fades at the rim of the view, [view] pixels large, so that neither
+// the shadow and the glows nor the scooter rolling in end in a hard line.
 highp float ScooterRim(highp vec2 view) {
   highp vec2 at = gl_FragCoord.xy / view;
   highp vec2 rim = clamp(min(at, 1.0 - at) / 0.035, 0.0, 1.0);

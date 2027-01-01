@@ -158,7 +158,7 @@ class Scooter3DWinter {
           linearColor(lit),
           linearColor(dark),
           await surface(dark, 0.3),
-          await Scooter3DMaterial.load('glow', layered: true),
+          await Scooter3DMaterial.load(Scooter3DShaders.glow, layered: true),
         ),
     ];
     final soft = _softDot();
@@ -179,8 +179,6 @@ class Scooter3DWinter {
     }
     _surfaces.addAll([snow, cable, for (final color in _colors) color.surface]);
   }
-
-  Iterable<Scooter3DMaterial> get glowMaterials => _colors.map((color) => color.glow);
 
   /// The glows, to be put into the scene, where they face the viewer.
   late final List<Node> glows = [

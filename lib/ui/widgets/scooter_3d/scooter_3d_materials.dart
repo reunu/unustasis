@@ -1,7 +1,23 @@
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart';
 
-/// A material from `shaders/scooter_3d/`.
+/// The materials in `shaders/scooter_3d/`.
+///
+/// Each is named in full, which is how the build finds out what to make shaders for.
+abstract final class Scooter3DShaders {
+  static final blur = FmatMaterial.define(const FmatSource('shaders/scooter_3d/scooter_blur.fmat'));
+  static final depth = FmatMaterial.define(const FmatSource('shaders/scooter_3d/scooter_depth.fmat'));
+  static final ghost = FmatMaterial.define(const FmatSource('shaders/scooter_3d/scooter_ghost.fmat'));
+  static final glow = FmatMaterial.define(const FmatSource('shaders/scooter_3d/scooter_glow.fmat'));
+  static final height = FmatMaterial.define(const FmatSource('shaders/scooter_3d/scooter_height.fmat'));
+  static final shadow = FmatMaterial.define(const FmatSource('shaders/scooter_3d/scooter_shadow.fmat'));
+  static final solid = FmatMaterial.define(const FmatSource('shaders/scooter_3d/scooter_solid.fmat'));
+
+  /// The studio around the scooter is its only light.
+  static final lighting = SceneFeatures.define(const {});
+}
+
+/// One of the [Scooter3DShaders].
 ///
 /// It is either part of the scene or [layered] on top of it: see-through, and
 /// mixed with what is behind it as it shows on screen.
@@ -30,17 +46,32 @@ class Scooter3DMaterial extends FmatMaterial {
   @override
   bool get displayReferred => layered;
 
+  /// All of them, there being one scooter.
+  static final _all = MaterialGroup();
+  static Vector2? _view;
+
+  /// How large the view is, in pixels, for what fades at its rim.
+  static set view(Vector2 size) {
+    if (size == _view) return;
+    _view = size;
+    _all.setVec2('view', size);
+  }
+
   /// One that is not [hideable] shows through whatever is in front of it.
-  static Future<Scooter3DMaterial> load(String name, {bool layered = false, bool hideable = true}) async =>
-      await loadFmatMaterial(
-        'shaders/scooter_3d/scooter_$name.fmat',
-        factory: ({required fragmentShader, required metadata, vertexShaders}) => Scooter3DMaterial._(
-          fragmentShader: fragmentShader,
-          metadata: hideable ? metadata : {...metadata, 'depth_test': 'always'},
-          vertexShaders: vertexShaders,
-          layered: layered,
-        ),
-      ) as Scooter3DMaterial;
+  static Future<Scooter3DMaterial> load(FmatDefinition definition, {bool layered = false, bool hideable = true}) async {
+    final material = await FmatMaterial.load(
+      definition,
+      factory: ({required fragmentShader, required metadata, vertexShaders}) => Scooter3DMaterial._(
+        fragmentShader: fragmentShader,
+        metadata: hideable ? metadata : {...metadata, 'depth_test': 'always'},
+        vertexShaders: vertexShaders,
+        layered: layered,
+      ),
+    ) as Scooter3DMaterial;
+    _all.add(material);
+    if (_view case final view?) MaterialGroup([material]).setVec2('view', view);
+    return material;
+  }
 }
 
 /// One of the scooter's surfaces.
@@ -86,7 +117,7 @@ class SolidMaterial {
     Vector3? emissive,
     PhysicallyBasedMaterial? source,
   }) async {
-    final solid = SolidMaterial._(await Scooter3DMaterial.load('solid'), color, source);
+    final solid = SolidMaterial._(await Scooter3DMaterial.load(Scooter3DShaders.solid), color, source);
     solid.material.parameters
       ..setVec3('color', color)
       ..setFloat('metallic', metallic)

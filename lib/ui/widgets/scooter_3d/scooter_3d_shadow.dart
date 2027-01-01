@@ -48,11 +48,11 @@ class Scooter3DShadow {
     final shadow = Scooter3DShadow._(
       scene,
       ground,
-      await Scooter3DMaterial.load('shadow'),
-      await Scooter3DMaterial.load('shadow', hideable: false),
+      await Scooter3DMaterial.load(Scooter3DShaders.shadow),
+      await Scooter3DMaterial.load(Scooter3DShaders.shadow, hideable: false),
     );
 
-    final height = await Scooter3DMaterial.load('height');
+    final height = await Scooter3DMaterial.load(Scooter3DShaders.height);
     height.parameters.setFloat('ground', ground);
     for (final (node, geometry) in casters) {
       node.add(Node(mesh: Mesh(geometry, height))..layers = _casters);
@@ -66,7 +66,7 @@ class Scooter3DShadow {
 
     // Each pass fills the view with a picture of the one before.
     Future<RenderTexture> soften(RenderTexture from, int layer, Vector2 along, int order) async {
-      final blur = await Scooter3DMaterial.load('blur');
+      final blur = await Scooter3DMaterial.load(Scooter3DShaders.blur);
       blur.parameters
         ..setTextureSource('color_map', from)
         ..setVec2('along', along);
@@ -91,7 +91,7 @@ class Scooter3DShadow {
     // Texels are longer along the scooter than across it.
     final soft = await soften(across, _along, Vector2(0, _width / _length / _size), 2);
 
-    for (final material in shadow.materials) {
+    for (final material in [shadow._material, shadow._through]) {
       material.parameters.setTextureSource('cover', soft);
     }
     shadow._sheet = MeshPrimitive(_flat(_width, _length, top: 1), shadow._material);
@@ -135,8 +135,6 @@ class Scooter3DShadow {
       ..target = turntable.transformed3(Vector3(0, _ground + 1, _centreZ + offset))
       ..up = turntable.rotated3(Vector3(0, 0, 1));
   }
-
-  List<Scooter3DMaterial> get materials => [_material, _through];
 
   /// How dark it is, and whether it shows [through] the scooter standing on it.
   void show(double opacity, {required bool through}) {
