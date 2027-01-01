@@ -716,202 +716,186 @@ class SavedScooterListItem extends StatelessWidget {
           borderRadius: const BorderRadius.all(Radius.circular(12)),
           color: Theme.of(context).colorScheme.surfaceContainer,
         ),
-        child: Stack(
+        child: Row(
           children: [
-            Column(
-              children: [
-                // First row: Scooter image and name
-                Row(
+            GestureDetector(
+              onLongPress: () async {
+                HapticFeedback.mediumImpact();
+                int? newColor = await showColorDialog(savedScooter.color, savedScooter.name, context);
+                if (newColor != null && context.mounted) {
+                  setColor(newColor, context);
+                  rebuild();
+                }
+              },
+              child: SizedBox.square(
+                dimension: 100,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    // Scooter image - half the current size with connection indicator
-                    Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: GestureDetector(
-                        onLongPress: () async {
-                          HapticFeedback.mediumImpact();
-                          int? newColor = await showColorDialog(savedScooter.color, savedScooter.name, context);
-                          if (newColor != null && context.mounted) {
-                            setColor(newColor, context);
-                            rebuild();
-                          }
-                        },
-                        child: SizedBox(
-                          width: MediaQuery.of(context).size.width * 0.25,
-                          child: Stack(
-                            children: [
-                              Image.asset(
-                                "images/scooter/side_${savedScooter.color}.webp",
-                              ),
-                              // Green circle indicator for connected scooter
-                              if (connected)
-                                Positioned(
-                                  top: 4,
-                                  left: 4,
-                                  child: Container(
-                                    width: 12,
-                                    height: 12,
-                                    decoration: BoxDecoration(
-                                      color: Colors.green,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: Theme.of(context).colorScheme.surface,
-                                        width: 2,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
+                    Image.asset("images/scooter/side_${savedScooter.color}.webp"),
+                    // Green circle indicator for connected scooter
+                    if (connected)
+                      Positioned(
+                        top: 6,
+                        left: 6,
+                        child: Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: Colors.green,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Theme.of(context).colorScheme.surface, width: 2),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    // Name and status
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(right: 16),
-                            child: GestureDetector(
-                              onLongPress: () async {
-                                HapticFeedback.mediumImpact();
-                                String? newName = await showRenameDialog(savedScooter.name, context);
-                                if (newName != null &&
-                                    newName.isNotEmpty &&
-                                    newName != savedScooter.name &&
-                                    context.mounted) {
-                                  context.read<ScooterService>().renameSavedScooter(name: newName, id: savedScooter.id);
-                                  rebuild();
-                                }
-                              },
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      savedScooter.name,
-                                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                            height: 1.1,
-                                          ),
-                                    ),
-                                  ),
-                                  if (savedScooter.isLibrescoot == true) ...[
-                                    const SizedBox(width: 6),
-                                    const Icon(Icons.local_fire_department_outlined, size: 18),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          // Connection status for connected scooters only
-                          if (connected)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Text(
-                                context
-                                        .select<ScooterService, ScooterState?>((service) => service.state)
-                                        ?.description(context) ??
-                                    FlutterI18n.translate(context, "stats_unknown"),
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                            ),
-                          if (odometerMeters != null)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.route_outlined,
-                                    size: 14,
-                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    "${(odometerMeters / 1000).toStringAsFixed(1)} km",
-                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          // Battery SOC data
-                          if (savedScooter.lastPrimarySOC != null || savedScooter.lastSecondarySOC != null) ...[
-                            BatteryBars(
-                              primarySOC: savedScooter.lastPrimarySOC,
-                              secondarySOC: savedScooter.lastSecondarySOC,
-                              dataIsOld: savedScooter.dataIsOld,
-                              compact: true,
-                              alignment: WrapAlignment.start,
-                            ),
-                          ],
-                          // Location on separate line (for disconnected scooters)
-                          if (!connected && savedScooter.lastLocation != null) ...[
-                            const SizedBox(height: 2),
-                            GestureDetector(
-                              onTap: () {
-                                MapsLauncher.launchCoordinates(
-                                  savedScooter.lastLocation!.latitude,
-                                  savedScooter.lastLocation!.longitude,
-                                );
-                              },
-                              child: FutureBuilder<String?>(
-                                future: GeoHelper.getScooterAddress(savedScooter),
-                                builder: (context, snapshot) {
-                                  String locationText = snapshot.hasData
-                                      ? snapshot.data!
-                                      : FlutterI18n.translate(context, "stats_no_location");
-                                  return Text(
-                                    locationText,
-                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                          color: Theme.of(context).colorScheme.primary,
-                                          decoration: TextDecoration.underline,
-                                        ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                          // Last seen timestamp at bottom (for disconnected scooters only)
-                          if (!connected) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              "${savedScooter.lastPing.calculateExactTimeDifferenceInShort(context).toLowerCase()} ago",
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
-                                  ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
                   ],
                 ),
-              ],
+              ),
             ),
-            // Auto-connect indicator in top right corner
-
-            Positioned(
-              top: 8,
-              right: 8,
-              child: GestureDetector(
-                onTap: () {
-                  Fluttertoast.showToast(
-                    msg:
-                        "${FlutterI18n.translate(context, "stats_auto_connect_${savedScooter.autoConnect ? "on" : "off"}")}. ${FlutterI18n.translate(context, "stats_auto_connect_how_to_toggle")}",
-                    toastLength: Toast.LENGTH_SHORT,
-                  );
-                },
-                child: Icon(
-                  savedScooter.autoConnect ? Icons.sync : Icons.sync_disabled,
-                  size: 20,
-                  color: savedScooter.autoConnect
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
-                ),
+            const SizedBox(width: 16),
+            // Name and status
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // The name has the whole width to itself
+                  GestureDetector(
+                    onLongPress: () async {
+                      HapticFeedback.mediumImpact();
+                      String? newName = await showRenameDialog(savedScooter.name, context);
+                      if (newName != null && newName.isNotEmpty && newName != savedScooter.name && context.mounted) {
+                        context.read<ScooterService>().renameSavedScooter(name: newName, id: savedScooter.id);
+                        rebuild();
+                      }
+                    },
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            savedScooter.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(height: 1.1),
+                          ),
+                        ),
+                        if (savedScooter.isLibrescoot == true) ...[
+                          const SizedBox(width: 6),
+                          const Icon(Icons.local_fire_department_outlined, size: 18),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Connection status for connected scooters only
+                            if (connected)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text(
+                                  context
+                                          .select<ScooterService, ScooterState?>((service) => service.state)
+                                          ?.description(context) ??
+                                      FlutterI18n.translate(context, "stats_unknown"),
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ),
+                            if (odometerMeters != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.route_outlined,
+                                      size: 14,
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      "${(odometerMeters / 1000).toStringAsFixed(1)} km",
+                                      style: Theme.of(context).textTheme.bodySmall
+                                          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            // Battery SOC data
+                            if (savedScooter.lastPrimarySOC != null || savedScooter.lastSecondarySOC != null) ...[
+                              BatteryBars(
+                                primarySOC: savedScooter.lastPrimarySOC,
+                                secondarySOC: savedScooter.lastSecondarySOC,
+                                dataIsOld: savedScooter.dataIsOld,
+                                compact: true,
+                                alignment: WrapAlignment.start,
+                              ),
+                            ],
+                            // Location on separate line (for disconnected scooters)
+                            if (!connected && savedScooter.lastLocation != null) ...[
+                              const SizedBox(height: 2),
+                              GestureDetector(
+                                onTap: () {
+                                  MapsLauncher.launchCoordinates(
+                                    savedScooter.lastLocation!.latitude,
+                                    savedScooter.lastLocation!.longitude,
+                                  );
+                                },
+                                child: FutureBuilder<String?>(
+                                  future: GeoHelper.getScooterAddress(savedScooter),
+                                  builder: (context, snapshot) {
+                                    String locationText = snapshot.hasData
+                                        ? snapshot.data!
+                                        : FlutterI18n.translate(context, "stats_no_location");
+                                    return Text(
+                                      locationText,
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                        color: Theme.of(context).colorScheme.primary,
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                            // Last seen timestamp at bottom (for disconnected scooters only)
+                            if (!connected) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                "${savedScooter.lastPing.calculateExactTimeDifferenceInShort(context).toLowerCase()} ago",
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      // Auto-connect indicator
+                      GestureDetector(
+                        onTap: () {
+                          Fluttertoast.showToast(
+                            msg:
+                                "${FlutterI18n.translate(context, "stats_auto_connect_${savedScooter.autoConnect ? "on" : "off"}")}. ${FlutterI18n.translate(context, "stats_auto_connect_how_to_toggle")}",
+                            toastLength: Toast.LENGTH_SHORT,
+                          );
+                        },
+                        child: Icon(
+                          savedScooter.autoConnect ? Icons.sync : Icons.sync_disabled,
+                          size: 20,
+                          color: savedScooter.autoConnect
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],
