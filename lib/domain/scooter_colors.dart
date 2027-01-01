@@ -36,7 +36,7 @@ class ScooterPaint {
 final Map<int, ScooterColor> scooterColors = {
   0: ScooterColor(value: 0, displayColor: Colors.black, simpleName: "black"),
   1: ScooterColor(value: 1, displayColor: Colors.white, simpleName: "white"),
-  2: ScooterColor(value: 2, displayColor: Colors.green.shade900, simpleName: "green"),
+  2: ScooterColor(value: 2, displayColor: const Color(0xFF4E7077), simpleName: "green"),
   3: ScooterColor(value: 3, displayColor: Colors.grey, simpleName: "gray"),
   4: ScooterColor(value: 4, displayColor: Colors.deepOrange.shade300, simpleName: "orange"),
   5: ScooterColor(value: 5, displayColor: Colors.red, simpleName: "red"),
