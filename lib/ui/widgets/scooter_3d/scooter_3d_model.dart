@@ -185,10 +185,10 @@ class Scooter3DModel {
   static Future<Scooter3DModel> load() async {
     await Scene.initializeStaticResources();
     final model = Scooter3DModel._();
-    final data = await rootBundle.load('assets/scooter_3d/scooter.glb');
-    final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-    final (root, light) = await (
-      Node.fromGlbBytes(bytes),
+    final (data, root, light) = await (
+      rootBundle.load('assets/scooter_3d/scooter.glb'),
+      // Named in full, as the build reads it to see what has to be drawn.
+      Node.fromGlbAsset('assets/scooter_3d/scooter.glb'),
       EnvironmentMap.fromEquirectImageAsset(assetPath: 'assets/scooter_3d/studio_light.hdr'),
     ).wait;
     model.scene
@@ -198,7 +198,7 @@ class Scooter3DModel {
       // What lies on the same surface says itself which of it is on top.
       ..coplanarTieBreak = false
       ..exposure = 1;
-    await model._build(root, _Glb(bytes));
+    await model._build(root, _Glb(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes)));
     return model;
   }
 

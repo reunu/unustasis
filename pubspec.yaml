@@ -120,6 +120,15 @@ flutter_launcher_icons:
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
+# Shaders the 3D scooter does not need, left out of the app.
+hooks:
+  user_defines:
+    flutter_scene:
+      material_features:
+        parallax_occlusion: false
+        canvas: false
+        terrain: false
+
 # The following section is specific to Flutter packages.
 flutter:
 
