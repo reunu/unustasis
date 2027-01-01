@@ -245,6 +245,12 @@ class Scooter3DMotion {
     final previous = look;
     look = next;
     final solid = next.solid;
+    if (next.reduceMotion && previous?.reduceMotion == false) {
+      // What is under way ends here.
+      for (final value in _all) {
+        value.jump(value.target);
+      }
+    }
     int ms(int value) => next.reduceMotion ? 0 : value;
     void move(Tweened value, double target, int duration, {int delay = 0, Ease ease = _Eases.linear}) =>
         value.to(target, ms(duration), delay: ms(delay), ease: ease);
@@ -276,7 +282,7 @@ class Scooter3DMotion {
     move(hover, !solid || next.upright || next.powered ? 1 : 0, change(700), ease: _Eases.inOut);
     move(winter, next.winter && _snowMade ? 1 : 0, change(500));
     move(wings, next.wings ? 1 : 0, change(500));
-    bulbs.to(solid ? next.bulbs.level : 0, change(next.bulbs.fade));
+    move(bulbs, solid ? next.bulbs.level : 0, change(next.bulbs.fade));
 
     // Coming out of the ghost, the scooter takes on the pose and lamps it already
     // has while it fades in. Only what changes after that is played as a movement.

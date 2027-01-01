@@ -731,7 +731,8 @@ class Scooter3DModel {
     final presence = motion.presence.value;
     final hovers = look.hovers;
 
-    if (motion.wipe.value >= 1) endSweep();
+    // The paint coming in cannot fade, so a ghost gets it at once.
+    if (motion.wipe.value >= 1 || presence < 1) endSweep();
 
     // Rolling in along its own forward axis, wheels turning with the distance.
     final travelled = motion.roll.value * max(1.4, aspect);

@@ -182,6 +182,8 @@ class _Scooter3DVisualState extends State<Scooter3DVisual> {
     final on = _on ? 1 : 0;
     final lightsFade = _on ? _lightsOn : _lightsOff;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final dimmed = _ringFlickering && !reduceMotion;
     return Scooter3DLook(
       solid: !ghost,
       searching: ghost && (widget.scanning || state == ScooterState.linking),
@@ -204,10 +206,10 @@ class _Scooter3DVisualState extends State<Scooter3DVisual> {
       showcase: widget.showcase,
       dark: dark,
       ghostColor: dark ? const Color(0xFF9FB4CC) : const Color(0xFF7B8798),
-      reduceMotion: MediaQuery.disableAnimationsOf(context),
+      reduceMotion: reduceMotion,
       winter: widget.winter,
       wings: widget.halloween,
-      ring: _lamp(!widget.headlights ? 0 : (_ringFlickering ? on * 0.5 : on), _flickerFade ?? lightsFade),
+      ring: _lamp(!widget.headlights ? 0 : (dimmed ? on * 0.5 : on), _flickerFade ?? lightsFade),
       beam: _lamp(widget.headlights && _ready ? 1 : 0, _ready ? _beamOn : _beamOff),
       tail: _lamp(on, lightsFade),
       bulbs: _lamp(on, lightsFade),
