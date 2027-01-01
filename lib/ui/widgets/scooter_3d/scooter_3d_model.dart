@@ -628,7 +628,19 @@ class Scooter3DModel {
         ..over = MeshPrimitive(part.geometry, paint.sweeping.material);
       part.node.mesh!.primitives.add(part.over!);
     }
-    if (sweep) _measureSweep();
+    if (!sweep) return;
+    _measureSweep();
+    // The screen may draw the scooter again before its next step.
+    _sweepTo(0);
+  }
+
+  /// Takes the new paint [share] of the way up the scooter.
+  void _sweepTo(double share) {
+    final height = mixed(_sweep.$1, _sweep.$2, share);
+    for (final part in _parts) {
+      if (part.over == null) continue;
+      part.paints!.values.followedBy(_customs).forEach((p) => p.sweeping.sweep(height, _wipeSoft));
+    }
   }
 
   static void _wear(_Part part, SolidMaterial surface) {
@@ -784,13 +796,7 @@ class Scooter3DModel {
         ..setFloat('phase', motion.ripples);
     }
     _shadow.show((look.dark ? 0.9 : 0.72) * presence, through: !solid);
-    if (motion.wipe.value < 1) {
-      final height = mixed(_sweep.$1, _sweep.$2, motion.wipe.value);
-      for (final part in _parts) {
-        if (part.next == null) continue;
-        part.paints!.values.followedBy(_customs).forEach((p) => p.sweeping.sweep(height, _wipeSoft));
-      }
-    }
+    if (motion.wipe.value < 1) _sweepTo(motion.wipe.value);
 
     _light(motion, presence);
     // None on the ghost, and none in the way of the batteries.
