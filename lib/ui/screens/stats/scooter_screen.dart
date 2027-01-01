@@ -18,6 +18,7 @@ import 'package:unustasis/geo_helper.dart';
 import 'package:unustasis/scooter_service.dart';
 import 'package:unustasis/ui/dialogs/color_picker_dialog.dart';
 import 'package:unustasis/ui/widgets/recap_entry.dart';
+import 'package:unustasis/ui/widgets/scooter_picture.dart';
 import 'package:unustasis/ui/widgets/wide_layout.dart';
 
 class ScooterScreen extends StatefulWidget {
@@ -299,11 +300,13 @@ class SavedScooterCard extends StatelessWidget {
                       rebuild();
                     }
                   },
-                  child: Image.asset(
-                    "images/scooter/side_${forceHover ? 9 : savedScooter.color}.webp",
+                  child: SizedBox(
+                    width: double.infinity,
                     height: 160,
+                    child: ScooterPicture(forceHover ? 9 : savedScooter.color),
                   ),
                 ),
+                const SizedBox(height: 8),
                 if (showOnboarding)
                   Text(
                     FlutterI18n.translate(context, "settings_color_onboarding"),
@@ -732,7 +735,7 @@ class SavedScooterListItem extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.asset("images/scooter/side_${savedScooter.color}.webp"),
+                    ScooterPicture(savedScooter.color),
                     // Green circle indicator for connected scooter
                     if (connected)
                       Positioned(
