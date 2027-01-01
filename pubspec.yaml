@@ -84,6 +84,7 @@ dependencies:
   gal: ^3.0.1
   # Hosts the 3D scooter (assets/scooter_3d).
   webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.12.0
   video_player: ^2.11.1
 
 dev_dependencies:

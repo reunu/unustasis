@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 /// A screen showing the engine's web view.
 abstract interface class Scooter3DHost {
@@ -28,11 +29,21 @@ abstract interface class Scooter3DHost {
 ///
 /// Everything it needs is read from the app's assets and handed to the page, so
 /// the page makes no network requests; its content policy forbids them.
-class Scooter3DEngine {
+///
+/// The system may take the page's process or its graphics context away at any
+/// time, above all in the background. The page is then loaded anew, and given up
+/// on only if it keeps getting lost.
+class Scooter3DEngine with WidgetsBindingObserver {
   Scooter3DEngine._() {
     _age.start();
+    WidgetsBinding.instance.addObserver(this);
+    _open();
+  }
+
+  /// Makes a web view and loads the page into it.
+  Future<void> _open() async {
     try {
-      controller = WebViewController()
+      final controller = this.controller = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(Colors.transparent)
         ..addJavaScriptChannel('ScooterHost', onMessageReceived: (message) => _onMessage(message.message))
@@ -41,11 +52,11 @@ class Scooter3DEngine {
               ? NavigationDecision.navigate
               : NavigationDecision.prevent,
           onWebResourceError: (error) {
-            // iOS may end the web process of a backgrounded app.
-            if (error.errorType == WebResourceErrorType.webContentProcessTerminated) _loadPage();
+            if (error.errorType == WebResourceErrorType.webContentProcessTerminated) _lost('web process ended');
           },
         ));
-      _loadPage();
+      if (controller.platform case final AndroidWebViewController android) await _guard(android);
+      await _loadPage();
     } catch (e, stack) {
       _fail('No web view available', e, stack);
     }
@@ -53,12 +64,23 @@ class Scooter3DEngine {
 
   static final _log = Logger('Scooter3DEngine');
   static const _origin = 'https://scooter.invalid/';
+  static const _native = MethodChannel('de.freal.unustasis/scooter_3d');
+  static const _patience = Duration(seconds: 15);
+
+  /// How often in a row the page may get lost, and how long it has to last for
+  /// the next time to count as the first again.
+  static const _maxLosses = 3;
+  static const _lasting = Duration(minutes: 1);
   static Scooter3DEngine? _shared;
 
   WebViewController? controller;
   final List<Scooter3DHost> _hosts = [];
   final Stopwatch _age = Stopwatch();
+  final Stopwatch _lasted = Stopwatch();
   Timer? _loadTimeout;
+  int _losses = 0;
+  bool _reopen = false;
+  bool _inFront = _isInFront(WidgetsBinding.instance.lifecycleState);
   String _sent = '';
   bool _ready = false;
   bool failed = false;
@@ -143,18 +165,80 @@ class Scooter3DEngine {
   void release(Duration after, [double turning = 0, double raising = 0]) =>
       _run('release(${after.inMilliseconds}, ${turning.toStringAsFixed(3)}, ${raising.toStringAsFixed(3)})');
 
-  Future<void> _loadPage() async {
+  /// Android ends the whole app along with the web view's process, unless the
+  /// view's client says otherwise. The plugin's own client does not, so the app
+  /// puts in one that does and reports it here.
+  Future<void> _guard(AndroidWebViewController android) async {
+    final view = android.webViewIdentifier;
+    _native.setMethodCallHandler((call) async {
+      if (call.arguments != view) return;
+      controller = null;
+      _lost('web process ended');
+    });
+    await _native.invokeMethod<void>('guard', view);
+  }
+
+  static bool _isInFront(AppLifecycleState? state) =>
+      state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _inFront = _isInFront(state);
+    if (!_inFront) {
+      _loadTimeout?.cancel();
+    } else if (_reopen) {
+      _restart();
+    } else if (!_ready && !failed) {
+      _startTimeout();
+    }
+  }
+
+  /// Only runs while the app is in front: in the background the page may be
+  /// kept from loading.
+  void _startTimeout() {
+    _loadTimeout?.cancel();
+    if (_inFront) _loadTimeout = Timer(_patience, () => _fail('Timed out loading the 3D scooter'));
+  }
+
+  void _lost(String reason) {
+    if (failed) return;
+    _log.info('Lost the 3D scooter: $reason');
+    if (_lasted.elapsed > _lasting) _losses = 0;
+    _hide();
+    _loadTimeout?.cancel();
+    if (++_losses > _maxLosses) return _fail('Lost the 3D scooter too often: $reason');
+    _reopen = true;
+    if (_inFront) _restart();
+  }
+
+  void _restart() {
+    _reopen = false;
+    if (controller == null) {
+      // Lets the screen drop the dead view before there is a new one.
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => _open().then((_) => _host?.engineChanged()))
+        ..scheduleFrame();
+    } else {
+      _loadPage();
+    }
+  }
+
+  /// Takes the scooter off the screen until the page has drawn it again.
+  void _hide() {
     _ready = false;
     _sent = '';
-    if (drawn) {
-      drawn = false;
-      _host?.engineChanged();
-    }
-    _loadTimeout?.cancel();
-    _loadTimeout = Timer(const Duration(seconds: 15), () => _fail('Timed out loading the 3D scooter'));
+    drawn = false;
+    _lasted
+      ..stop()
+      ..reset();
+    _host?.engineChanged();
+  }
+
+  Future<void> _loadPage() async {
+    _startTimeout();
     try {
       final script = await rootBundle.loadString('assets/scooter_3d/viewer.js', cache: false);
-      await controller!.loadHtmlString(_page(script), baseUrl: _origin);
+      await controller?.loadHtmlString(_page(script), baseUrl: _origin);
     } catch (e, stack) {
       _fail('Could not load the viewer', e, stack);
     }
@@ -195,12 +279,15 @@ class Scooter3DEngine {
         _log.fine(
             '3D scooter ready ${_age.elapsedMilliseconds} ms after starting (${message['ms']} ms in the page: ${message['steps']})');
         _ready = true;
+        _lasted.start();
         send();
       case 'drawn':
         if (_host == null) return;
         drawn = true;
         _run('reveal()');
         _host?.engineChanged();
+      case 'lost':
+        _lost('graphics context');
       case 'error':
         _fail('3D viewer error: ${message['message']}');
     }
@@ -223,6 +310,7 @@ class Scooter3DEngine {
     if (failed) return;
     failed = true;
     _loadTimeout?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _log.warning(reason, error, stack);
     scheduleMicrotask(() {
       for (final host in [..._hosts]) {
