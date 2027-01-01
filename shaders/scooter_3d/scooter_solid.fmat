@@ -12,7 +12,7 @@ material {
     { type: float, name: roughness, default: 1 },
     // How much of the sky's light it takes.
     { type: float, name: sky, default: 1 },
-    // Of a painted surface: 1 matte, 2 under a clear coat.
+    // Of a painted surface: 1 matte with metal flakes in it, 2 a clear coat.
     { type: float, name: finish, default: 0 },
     // 1 keeps its color out of the tone mapping.
     { type: float, name: plain, default: 0 },
@@ -40,8 +40,6 @@ fragment {
     vec3 normal = GetWorldNormal();
     material.base_color = vec4(SRGBToLinear(texture(color_map, uv).rgb) *
         GetVertexColor().rgb * material_params.color, 1.0);
-    // Matte paint scatters a little light before that reaches the pigment.
-    if (material_params.finish == 1.0) material.base_color.rgb += 0.012;
     // Where the surface curves within a pixel, its highlight widens.
     vec3 curve = max(abs(dFdx(normal)), abs(dFdy(normal)));
     float widened = max(curve.x, max(curve.y, curve.z));
@@ -103,6 +101,36 @@ fragment {
     return light;
   }
 
+  // How much of the light from above metal flakes, which lie only roughly flat
+  // in the paint, throw at the viewer.
+  highp float Sheen(highp vec3 mirrored) {
+    highp vec2 toward = vec2(dot(mirrored, normalize(vec3(-0.60, 0.60, 0.53))),
+                             dot(mirrored, normalize(vec3(0.65, 0.65, 0.39))));
+    toward = max(toward, 0.0);
+    highp vec2 wide = pow(toward, vec2(2.5));
+    highp vec2 near = pow(toward, vec2(9.0));
+    return dot(wide + near, vec2(0.5, 0.3));
+  }
+
+  highp vec3 Random(highp vec2 cell) {
+    highp vec3 p = fract(cell.xyx * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.xxy + p.yzz) * p.zyx);
+  }
+
+  // The flakes one by one: a fine grain, in which others light up as the
+  // scooter turns. They are about as large as a pixel however near it is, and
+  // in between two sizes fade from one to the other.
+  highp float Grain(highp vec3 mirrored) {
+    highp vec2 uv = GetUV0();
+    highp float pixel = max(length(dFdx(uv)), length(dFdy(uv)));
+    highp float level = log2(max(pixel, 1e-6));
+    highp vec2 cell = uv / exp2(floor(level));
+    highp vec3 tilt = mix(Random(floor(cell)), Random(floor(0.5 * cell)),
+                          fract(level)) - 0.5;
+    return dot(tilt, mirrored);
+  }
+
   // Keeps a bright paint from turning into a plain white, and its shine visible.
   highp vec3 Shoulder(highp vec3 color) {
     highp float top = max(color.r, max(color.g, max(color.b, 0.001)));
@@ -113,21 +141,29 @@ fragment {
   highp vec4 Composite(MaterialInputs material, LightingResult lit) {
     highp vec3 color =
         lit.indirect_diffuse + lit.indirect_specular + lit.emissive;
-    // All the shine of a paint is that of its clear coat.
-    if (material_params.finish > 0.5)
-      color = lit.indirect_diffuse + lit.emissive;
+    bool matte = material_params.finish == 1.0;
+    bool coated = material_params.finish > 1.5;
+    // A paint shines through its flakes or its clear coat alone.
+    if (matte || coated) color = lit.indirect_diffuse + lit.emissive;
     color = material_params.plain > 0.5 ? Shoulder(color) : ScooterTone(color);
-    if (material_params.finish > 1.5) {
-      highp vec3 normal = normalize(GetWorldNormal());
-      highp vec3 mirrored = reflect(-GetViewDirection(), normal);
-      // Edges narrower than a pixel would glitter.
-      highp vec3 bend = fwidth(normal);
-      float calm = 1.0 - smoothstep(0.1, 0.5, max(bend.x, max(bend.y, bend.z)));
-      float away = 1.0 - clamp(dot(normal, GetViewDirection()), 0.2, 1.0);
-      float shine = (0.04 + 0.96 * pow(away, 5.0)) * Lamps(mirrored, 0.06);
-      // Adds up like light but never beyond white.
-      color += (1.0 - color) * (1.0 - exp(-calm * shine));
+    // Edges narrower than a pixel would glitter.
+    highp vec3 normal = normalize(GetWorldNormal());
+    highp vec3 bend = fwidth(normal);
+    float calm = 1.0 - smoothstep(0.1, 0.5, max(bend.x, max(bend.y, bend.z)));
+    highp vec3 mirrored = reflect(-GetViewDirection(), normal);
+    highp vec3 shine = vec3(0.0);
+    if (matte) {
+      // Mostly in the color of the paint around the flakes.
+      vec3 metal = 1.3 * material.base_color.rgb + 0.05;
+      shine = metal * Sheen(mirrored) * (1.0 + 0.6 * Grain(mirrored));
     }
+    if (coated) {
+      float away = 1.0 - clamp(dot(normal, GetViewDirection()), 0.2, 1.0);
+      // Fine scratches blur what it mirrors a little, and take some of it away.
+      shine = vec3(0.85 * (0.04 + 0.96 * pow(away, 5.0)) * Lamps(mirrored, 0.13));
+    }
+    // Adds up like light but never beyond white.
+    color += (1.0 - color) * (1.0 - exp(-calm * shine));
     if (material_params.layered > 0.5) color = ScooterEncode(color);
     highp float along =
         dot(GetWorldPosition(), normalize(vec3(0.35, 1.0, 0.0)));

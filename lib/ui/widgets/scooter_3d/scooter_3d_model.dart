@@ -290,9 +290,9 @@ class Scooter3DModel {
     }
     for (final paints in [surfaces, sweeping]) {
       for (final MapEntry(key: source, value: surface) in paints.entries) {
-        // Metallic paints and printed foils look as the file has them.
-        final plain = source.metallicFactor == 0 && source.baseColorTexture == null;
-        if (plain && source.name.startsWith('Body_Paint')) (await surface).finish(glossy: source.roughnessFactor < 0.2);
+        // Printed foils look as the file has them.
+        final paint = source.name.startsWith('Body_Paint') && source.baseColorTexture == null;
+        if (paint) (await surface).finish(glossy: source.roughnessFactor < 0.2);
       }
     }
     for (final material in [for (final paint in sweeping.values) await paint]) {
