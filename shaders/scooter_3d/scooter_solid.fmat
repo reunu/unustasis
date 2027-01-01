@@ -64,9 +64,13 @@ fragment {
 
   void Ambient(MaterialInputs material, inout AmbientContext ambient) {
     float roughness = material.roughness;
-    ambient.irradiance *= material_params.sky;
-    ambient.radiance = SkyReflection(material.normal, roughness) *
-                       material_params.sky;
+    float light = material_params.sky;
+    // What is not painted, mostly black plastic, swallows the little light that
+    // comes from below.
+    if (material_params.finish == 0.0)
+      light *= mix(0.25, 1.0, smoothstep(-0.7, 0.3, material.normal.y));
+    ambient.irradiance *= light;
+    ambient.radiance = SkyReflection(material.normal, roughness) * light;
     float facing =
         clamp(dot(material.normal, GetViewDirection()), 0.0, 1.0);
     float open = material.occlusion;
