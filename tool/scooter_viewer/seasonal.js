@@ -325,7 +325,8 @@ function fade(materials, opacity) {
 export function* buildWinter(root, meshes, steering) {
   const parts = measure(root, meshes);
   yield;
-  const exposed = skyline(parts);
+  // A battery that is not in waits above the seat and would keep the snow off it.
+  const exposed = skyline(parts.filter((part) => !nodeOf(part.mesh, /^Battery_/)));
   yield;
   const snow = snowMaterial();
   const covers = [];
