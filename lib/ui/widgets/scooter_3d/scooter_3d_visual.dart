@@ -11,9 +11,9 @@ import 'scooter_3d_view.dart';
 /// The scooter on screen, as a 3D model that mirrors what the real one does.
 ///
 /// Disconnected it is a ghostly shell (fading ripples through it while [scanning]). Connected it
-/// appears and leans on its stand, with its light ring on once unlocked. Ready to
-/// drive, it stands upright with the headlight on. An open seat turns it to show
-/// the batteries.
+/// appears leaning on its stand, with its light ring on once unlocked. Ready to
+/// drive, it stands upright with the headlight on. A locked handlebar is turned
+/// to the left. An open seat turns the scooter to show the batteries.
 ///
 /// Falls back to the flat [ScooterVisual] where the 3D view cannot run.
 class Scooter3DVisual extends StatefulWidget {
@@ -29,6 +29,7 @@ class Scooter3DVisual extends StatefulWidget {
   final bool winter;
   final bool aprilFools;
   final bool halloween;
+  final bool handlebarLocked;
   final bool seatOpen;
 
   /// Whether a battery sits in the front and rear slot.
@@ -60,6 +61,7 @@ class Scooter3DVisual extends StatefulWidget {
     this.halloween = false,
     this.color,
     this.paint,
+    this.handlebarLocked = false,
     this.seatOpen = false,
     this.primaryBattery = false,
     this.secondaryBattery = false,
@@ -93,31 +95,29 @@ class Scooter3DVisual extends StatefulWidget {
 }
 
 class _Scooter3DVisualState extends State<Scooter3DVisual> {
-  static const _lightFade = Duration(milliseconds: 1000);
-  static const _blinkPeriod = Duration(milliseconds: 600);
-  static const _blinkFade = Duration(milliseconds: 200);
+  // How long the scooter's own LED driver takes to fade its lamps: light ring,
+  // tail and plate light together, and the headlight.
+  static const _lightsOn = Duration(milliseconds: 3000);
+  static const _lightsOff = Duration(milliseconds: 2300);
+  static const _beamOn = Duration(milliseconds: 800);
+  static const _beamOff = Duration(milliseconds: 2000);
 
   bool _failed = false;
 
   // The light ring flickers around Halloween: while "flickering" it is dimmed.
   bool _ringFlickering = false;
-  Duration _ringDuration = _lightFade;
+  Duration? _flickerFade;
   final Random _rand = Random();
   final List<Timer> _flickerTimers = [];
   Timer? _nextFlicker;
 
-  Timer? _blinkTimer;
-  bool _blinkPhase = false;
-
   bool get _on => widget.state?.isOn ?? false;
   bool get _ready => widget.state == ScooterState.ready;
-  bool get _blinking => widget.blinkerLeft || widget.blinkerRight;
 
   @override
   void initState() {
     super.initState();
     if (widget.halloween && _on) _flicker();
-    _syncBlinker();
   }
 
   @override
@@ -127,28 +127,15 @@ class _Scooter3DVisualState extends State<Scooter3DVisual> {
     if (widget.halloween != oldWidget.halloween || _on != wasOn) {
       _stopFlicker();
       _ringFlickering = false;
-      _ringDuration = _lightFade;
+      _flickerFade = null;
       if (widget.halloween && _on) _flicker();
     }
-    _syncBlinker();
   }
 
   @override
   void dispose() {
     _stopFlicker();
-    _blinkTimer?.cancel();
     super.dispose();
-  }
-
-  void _syncBlinker() {
-    if (!_blinking) {
-      _blinkTimer?.cancel();
-      _blinkTimer = null;
-      _blinkPhase = false;
-    } else if (_blinkTimer == null) {
-      _blinkPhase = true;
-      _blinkTimer = Timer.periodic(_blinkPeriod, (_) => setState(() => _blinkPhase = !_blinkPhase));
-    }
   }
 
   void _stopFlicker() {
@@ -168,14 +155,14 @@ class _Scooter3DVisualState extends State<Scooter3DVisual> {
       elapsed += 1 + _rand.nextInt(300);
       _flickerTimers.add(Timer(Duration(milliseconds: elapsed), () {
         setState(() {
-          _ringDuration = Duration(milliseconds: 60 + _rand.nextInt(140));
+          _flickerFade = Duration(milliseconds: 60 + _rand.nextInt(140));
           _ringFlickering = !_ringFlickering;
         });
       }));
     }
     _flickerTimers.add(Timer(Duration(milliseconds: elapsed + 200), () {
       setState(() {
-        _ringDuration = _lightFade;
+        _flickerFade = const Duration(seconds: 1);
         _ringFlickering = false;
       });
       _nextFlicker = Timer(Duration(seconds: 10 + _rand.nextInt(21)), _flicker);
@@ -188,7 +175,7 @@ class _Scooter3DVisualState extends State<Scooter3DVisual> {
     final state = widget.state;
     final ghost = state == null || state == ScooterState.disconnected || state == ScooterState.linking;
     final on = _on ? 1.0 : 0.0;
-    final blink = _blinkPhase ? 1.0 : 0.0;
+    final lightsFade = _on ? _lightsOn : _lightsOff;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final custom = widget.aprilFools ? null : widget.paint;
     return {
@@ -197,12 +184,15 @@ class _Scooter3DVisualState extends State<Scooter3DVisual> {
       'upright': _ready,
       // Switched on: the hover model leaves the floor.
       'powered': _on,
-      // Wheels turn while it drives. Not on a screen covered by another one,
-      // nor where the scooter is only on show.
+      // Wheels turn once it is ready to drive. Not on a screen covered by another
+      // one, nor where the scooter is only on show.
       'driving': _ready && !widget.showcase && TickerMode.valuesOf(context).enabled,
+      'handlebarLocked': widget.handlebarLocked,
       'seatOpen': widget.seatOpen,
       'battery1': widget.primaryBattery,
       'battery2': widget.secondaryBattery,
+      'blinkLeft': widget.blinkerLeft,
+      'blinkRight': widget.blinkerRight,
       'paint': custom != null ? 'custom' : scooterColors[widget.aprilFools ? 9 : widget.color ?? 1]?.simpleName ?? 'white',
       if (custom != null) ...{'paintColor': custom.hex, 'glossy': custom.glossy},
       'arrive': widget.rollIn,
@@ -214,12 +204,10 @@ class _Scooter3DVisualState extends State<Scooter3DVisual> {
       'winter': widget.winter,
       'wings': widget.halloween,
       'lights': {
-        'drl': _light(!widget.headlights ? 0 : (_ringFlickering ? on * 0.5 : on), _ringDuration),
-        'beam': _light(widget.headlights && _ready ? 1 : 0, _lightFade),
-        'tail': _light(on, _lightFade),
-        'blinkL': _light(widget.blinkerLeft ? blink : 0, _blinkFade),
-        'blinkR': _light(widget.blinkerRight ? blink : 0, _blinkFade),
-        'xmas': _light(on, _lightFade),
+        'drl': _light(!widget.headlights ? 0 : (_ringFlickering ? on * 0.5 : on), _flickerFade ?? lightsFade),
+        'beam': _light(widget.headlights && _ready ? 1 : 0, _ready ? _beamOn : _beamOff),
+        'tail': _light(on, lightsFade),
+        'xmas': _light(on, lightsFade),
       },
     };
   }

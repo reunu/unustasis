@@ -1103,6 +1103,8 @@ class _ServiceTelemetryEffects implements ScooterTelemetryEffects {
 
   @override
   void aggregateTransition(ScooterState? previous, ScooterState? next) {
+    // The scooter turns its blinkers off as it goes to stand-by.
+    if (next == ScooterState.standby && previous != next) service._showBlinkers(false, false);
     service._rearmKeylessOnPark(previous, next);
     service.actions.aggregateTransition(previous, next);
   }

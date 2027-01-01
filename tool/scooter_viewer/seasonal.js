@@ -177,22 +177,22 @@ function lowestNear(parts, x, z, reach) {
   return low;
 }
 
-function icicles(parts, group, material) {
+function icicles(parts, group, onBars, material) {
   const paint = parts.filter((p) => nodeOf(p.mesh, /^Body$/) && /^Body_Paint/.test(p.mesh.material.name));
   const bars = parts.filter((p) => nodeOf(p.mesh, /^Handlebar$/));
-  const hang = (at, length) => {
+  const hang = (to, at, length) => {
     if (!at) return;
     const cone = new THREE.ConeGeometry(0.0042, length, 6);
     cone.rotateX(Math.PI);
     cone.translate(0, -length / 2, 0);
     const mesh = new THREE.Mesh(cone, material);
     mesh.position.copy(at);
-    group.add(mesh);
+    to.add(mesh);
   };
   for (const side of [-1, 1]) {
-    [[0.164, 0.024], [0.18, 0.038], [0.205, 0.022]].forEach(([x, length]) => hang(lowestNear(bars, side * x, null, 0.005), length));
+    [[0.164, 0.024], [0.18, 0.038], [0.205, 0.022]].forEach(([x, length]) => hang(onBars, lowestNear(bars, side * x, null, 0.005), length));
     [[-0.31, 0.022], [-0.28, 0.04], [-0.25, 0.028], [-0.22, 0.018]].forEach(
-      ([z, length]) => hang(lowestNear(paint, side * 0.115, z, 0.016), length),
+      ([z, length]) => hang(group, lowestNear(paint, side * 0.115, z, 0.016), length),
     );
   }
 }
@@ -211,8 +211,9 @@ function halo() {
 }
 
 // A string of red and green lights: wound round the grips and draped across the
-// front of the shield above the headlight.
-function christmasLights(parts, group) {
+// front of the shield above the headlight. `steer` lets the drape follow the
+// grips it hangs from, given how the handlebar has moved.
+function christmasLights(parts, group, onBars) {
   const bars = parts.filter((p) => nodeOf(p.mesh, /^Handlebar$/));
   const shield = parts.filter((p) => nodeOf(p.mesh, /^Body$/));
   // The grips end at 0.188 out from the middle; the mirrors sit above them.
@@ -245,16 +246,25 @@ function christmasLights(parts, group) {
     const turn = s * Math.PI * 6;
     return new THREE.Vector3(side * (0.133 + 0.052 * s), centre.y + 0.015 * Math.cos(turn), centre.z + 0.015 * Math.sin(turn));
   });
-  const swag = (side, centre) => [
-    new THREE.Vector3(side * 0.133, centre.y - 0.015, centre.z),
-    new THREE.Vector3(side * 0.112, centre.y - 0.05, centre.z + 0.075),
-    onShield(side * 0.078, 0.5),
-  ];
-  const drape = new THREE.CatmullRomCurve3([...swag(1, left), onShield(0, 0.462), ...swag(-1, right).reverse()]);
-  const curves = [drape, new THREE.CatmullRomCurve3(wrap(1, left)), new THREE.CatmullRomCurve3(wrap(-1, right))];
+  const front = [onShield(0.078, 0.5), onShield(0, 0.462), onShield(-0.078, 0.5)];
+  // From the grip to the shield, half of the way along it only half follows.
+  const swag = (side, centre, moved) => {
+    const grip = new THREE.Vector3(side * 0.133, centre.y - 0.015, centre.z);
+    const slack = new THREE.Vector3(side * 0.112, centre.y - 0.05, centre.z + 0.075);
+    if (!moved) return [grip, slack];
+    return [grip.applyMatrix4(moved), slack.lerp(slack.clone().applyMatrix4(moved), 0.5)];
+  };
+  const draped = (moved) => new THREE.CatmullRomCurve3(
+    [...swag(1, left, moved), ...front, ...swag(-1, right, moved).reverse()],
+  );
+  const tube = (curve) => new THREE.TubeGeometry(curve, 96, 0.0019, 5);
 
   const cable = new THREE.MeshStandardMaterial({ color: 0x24402a, roughness: 0.6 });
-  for (const curve of curves) group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 96, 0.0019, 5), cable));
+  const drape = draped();
+  const string = new THREE.Mesh(tube(drape), cable);
+  group.add(string);
+  const wraps = [wrap(1, left), wrap(-1, right)].map((points) => new THREE.CatmullRomCurve3(points));
+  for (const curve of wraps) onBars.add(new THREE.Mesh(tube(curve), cable));
 
   const texture = halo();
   const colours = [[0xff2b20, 0x7a1d18], [0x25d63a, 0x1b5a26]].map(([lit, dark]) => ({
@@ -265,25 +275,36 @@ function christmasLights(parts, group) {
   }));
   const bulb = new THREE.SphereGeometry(0.0062, 8, 6);
   let n = 0;
-  const hang = (curve, count) => {
-    for (let i = 0; i < count; i++) {
+  const placeOn = (curve, lights) => lights.forEach((light, i) => {
+    const at = curve.getPointAt((i + 0.5) / lights.length);
+    at.y -= 0.008;
+    for (const object of light) object.position.copy(at);
+  });
+  const hang = (to, curve, count) => {
+    const lights = Array.from({ length: count }, () => {
       const colour = colours[n++ % 2];
-      const at = curve.getPointAt((i + 0.5) / count);
-      at.y -= 0.008;
       const mesh = new THREE.Mesh(bulb, colour.bulb);
       mesh.scale.y = 1.5;
-      mesh.position.copy(at);
       const glow = new THREE.Sprite(colour.glow);
       glow.scale.setScalar(0.038);
-      glow.position.copy(at);
       glow.renderOrder = 6;
-      group.add(mesh, glow);
-    }
+      to.add(mesh, glow);
+      return [mesh, glow];
+    });
+    placeOn(curve, lights);
+    return lights;
   };
-  hang(drape, 15);
-  hang(curves[1], 4);
-  hang(curves[2], 4);
-  return colours;
+  const hung = hang(group, drape, 15);
+  for (const curve of wraps) hang(onBars, curve, 4);
+  return {
+    colours,
+    steer(moved) {
+      const curve = draped(moved);
+      string.geometry.dispose();
+      string.geometry = tube(curve);
+      placeOn(curve, hung);
+    },
+  };
 }
 
 function fade(materials, opacity) {
@@ -297,10 +318,11 @@ function fade(materials, opacity) {
   }
 }
 
-// `meshes` are the scooter's solid meshes, `root` the model they belong to.
-// Made in steps, so that it need not hold up anything on screen: the first call
-// to `next()` has to find the scooter at rest.
-export function* buildWinter(root, meshes) {
+// `meshes` are the scooter's solid meshes, `root` the model they belong to and
+// `steering` the node that turns with the handlebar. Made in steps, so that it
+// need not hold up anything on screen: every call to `next()` has to find the
+// scooter at rest.
+export function* buildWinter(root, meshes, steering) {
   const parts = measure(root, meshes);
   yield;
   const exposed = skyline(parts);
@@ -321,17 +343,30 @@ export function* buildWinter(root, meshes) {
   const group = new THREE.Group();
   const ice = new THREE.MeshStandardMaterial({ color: 0xbfe9fa, roughness: 0.12, transparent: true });
   ice.userData.seeThrough = true;
-  icicles(parts, group, ice);
-  const colours = christmasLights(parts, group);
-  group.visible = false;
-  root.add(group);
+  const onBars = new THREE.Group();
+  icicles(parts, group, onBars, ice);
+  const { colours, steer } = christmasLights(parts, group, onBars);
+  group.visible = onBars.visible = false;
+  root.add(group, onBars);
+  steering.attach(onBars);
 
-  const solid = [snow, ice, ...group.children.map((c) => c.material).filter((m) => !m.isSpriteMaterial && m !== ice)];
+  // How the handlebar has moved from where it was at rest, as `root` sees it.
+  const place = () => root.matrixWorld.clone().invert().multiply(steering.matrixWorld);
+  const unmoved = place().invert();
+  const turned = steering.quaternion.clone();
+
+  const solid = [snow, ice, ...[...group.children, ...onBars.children]
+    .map((c) => c.material).filter((m) => !m.isSpriteMaterial && m !== ice)];
   return {
     // `presence` is how solid the scooter is, `lit` how brightly the bulbs glow.
     update(amount, presence, lit) {
       const opacity = amount * presence;
-      group.visible = opacity > 0.001;
+      group.visible = onBars.visible = opacity > 0.001;
+      if (group.visible && !turned.equals(steering.quaternion)) {
+        turned.copy(steering.quaternion);
+        steering.updateWorldMatrix(true, false);
+        steer(place().multiply(unmoved));
+      }
       for (const cover of covers) cover.visible = group.visible;
       fade(solid, opacity);
       for (const colour of colours) {

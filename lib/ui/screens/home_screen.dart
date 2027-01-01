@@ -465,6 +465,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 winter: _snowing,
                                 aprilFools: _forceHover,
                                 halloween: _fall && context.isDarkMode,
+                                handlebarLocked: context.select(
+                                  (ScooterService service) => service.vehicle.handlebarsLocked == true,
+                                ),
                                 seatOpen: context.select(
                                   (ScooterService service) => service.vehicle.seatClosed == false,
                                 ),

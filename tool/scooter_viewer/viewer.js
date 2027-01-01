@@ -53,11 +53,18 @@ const UP = new THREE.Vector3(0, 1, 0);
 const FORWARD = new THREE.Vector3(0, 0, 1);
 const SEAT_OPEN = 75 * DEG;
 const KICKSTAND_FOLD = 98.67 * DEG; // positive folds it up and back
+const STEERING_LOCK = 40 * DEG; // the handlebar locks turned to the left
+const STAND_MS = 450;
 const BATTERY_LIFT = 0.17;
 const WHEEL_RADIUS = 0.114;
 // How fast the wheels turn while driving, in turns a second. A gentle roll, far
 // below road speed.
 const WHEEL_TURNS = 0.25;
+// The indicators flash as the scooter's own do: one pulse of BLINK_ON_MS every
+// BLINK_MS, along the curve its LED driver plays.
+const BLINK_MS = 800;
+const BLINK_ON_MS = 504;
+const BLINK_CURVE = [0, 0.48, 0.71, 0.85, 1, 0.86, 0.72, 0.51, 0];
 const ROLL_IN_MS = 1700;
 const TURN_SECONDS = 24; // one turn of the turntable
 const WIPE_MS = 2000; // a new paint sweeping up the scooter
@@ -137,6 +144,7 @@ const values = {
   ripple: new Value(0), // how strongly the searching ghost ripples
   lean: new Value(0), // 0 upright, 1 on the stand
   stand: new Value(1), // 0 down, 1 folded
+  steer: new Value(0), // 0 straight, 1 turned to where the handlebar locks
   seat: new Value(0),
   view: new Value(0), // 0 front, 1 rear quarter
   battery1: new Value(0),
@@ -185,13 +193,22 @@ function installToneMapping() {
 
 installToneMapping();
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+function createRenderer() {
+  try {
+    return new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  } catch (error) {
+    post('error', { message: String(error) });
+    throw error;
+  }
+}
+
+const renderer = createRenderer();
 renderer.setClearColor(0x000000, 0);
 renderer.toneMapping = THREE.CustomToneMapping;
 renderer.toneMappingExposure = 1.344;
 const canvas = renderer.domElement;
 document.body.appendChild(canvas);
-canvas.addEventListener('webglcontextlost', () => post('error', { message: 'context lost' }));
+canvas.addEventListener('webglcontextlost', () => post('lost'));
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 50);
@@ -211,6 +228,7 @@ let stepped = null; // time of the last turntable or ripple step
 let rippled = 0; // seconds spent rippling
 let bobbed = 0; // seconds spent floating
 let wheeled = 0; // how far round the wheels have turned while driving
+let flash = null; // the indicator pulse under way: which sides, and since when
 
 // Tells the app once the scooter is on screen, so that it can take away the
 // still image it shows until then.
@@ -251,6 +269,7 @@ function frame(now) {
     if (v.tween) moving = true;
   }
   if (follow(now)) moving = true;
+  const blinking = blink(now);
 
   // The turntable, the wheels, the bobbing and the ripple run for as long as
   // they are wanted. The turntable gets every frame the screen has, as a turn
@@ -260,11 +279,11 @@ function frame(now) {
   const bobbing = state?.paint === 'hover' && state.presence === 'solid' && !state.reduceMotion
     && (values.hover.value > 0 || values.hover.target > 0);
   const driving = state?.paint !== 'hover' && (values.drive.value > 0 || values.drive.target > 0);
-  const running = spinning || rippling || bobbing || driving;
+  const running = spinning || rippling || bobbing || driving || blinking;
   if (running) {
     const elapsed = stepped === null ? 0 : now - stepped;
     // The least time between frames: about 60 and 30 a second.
-    const rest = spinning ? 0 : bobbing || driving ? 15 : 30;
+    const rest = spinning ? 0 : bobbing || driving || blinking ? 15 : 30;
     if (!moving && stepped !== null && elapsed < rest) return requestFrame();
     stepped = now;
     const seconds = Math.min(elapsed, 100) / 1000;
@@ -287,6 +306,22 @@ function frame(now) {
   announce();
   if (values.wipe.value >= 1) endWipe();
   if (moving || running) requestFrame();
+}
+
+// Sets the indicators for this frame. A pulse under way always plays out, and
+// a change of sides starts a new one, as on the scooter.
+function blink(now) {
+  const left = state?.presence === 'solid' && !!state.blinkLeft;
+  const right = state?.presence === 'solid' && !!state.blinkRight;
+  const changed = flash && (flash.left !== left || flash.right !== right);
+  if (flash && now - flash.start >= (changed ? BLINK_ON_MS : BLINK_MS)) flash = null;
+  if (!flash && (left || right)) flash = { left, right, start: now };
+  const at = flash ? ((now - flash.start) / BLINK_ON_MS) * (BLINK_CURVE.length - 1) : Infinity;
+  const i = Math.floor(at);
+  const level = i < BLINK_CURVE.length - 1 ? THREE.MathUtils.lerp(BLINK_CURVE[i], BLINK_CURVE[i + 1], at - i) : 0;
+  values.blinkL.value = flash?.left ? level : 0;
+  values.blinkR.value = flash?.right ? level : 0;
+  return flash !== null;
 }
 
 // ---- model -----------------------------------------------------------------
@@ -653,8 +688,10 @@ async function buildModel(gltf, environment) {
   });
 
   const seat = byName('Seat');
+  const steering = byName('Steering_Pivot');
   return {
     wheels,
+    steering, steeringRest: steering.quaternion.clone(),
     root, solids, shells, glows, spills, overlays, lamps, batteries, paintable,
     hidden: [...hidden, spring.node],
     stand, standRest, leanAngle, spring,
@@ -740,6 +777,7 @@ function apply() {
     tmpQ.setFromAxisAngle(X, KICKSTAND_FOLD * values.stand.value),
   );
   m.seat.quaternion.copy(m.seatRest).multiply(tmpQ.setFromAxisAngle(X, SEAT_OPEN * values.seat.value));
+  m.steering.quaternion.copy(m.steeringRest).multiply(tmpQ.setFromAxisAngle(UP, STEERING_LOCK * values.steer.value));
 
   const open = values.seat.value > 0.001;
   m.seatBin.visible = open;
@@ -828,12 +866,13 @@ function makeWinter(presence) {
   const step = () => {
     if (m.winter) return;
     const seat = m.seat.quaternion.clone();
-    if (!m.building) {
-      m.seat.quaternion.copy(m.seatRest);
-      m.building = buildWinter(m.root, m.solids);
-    }
+    const steering = m.steering.quaternion.clone();
+    m.seat.quaternion.copy(m.seatRest);
+    m.steering.quaternion.copy(m.steeringRest);
+    m.building ??= buildWinter(m.root, m.solids, m.steering);
     const { done, value } = m.building.next();
     m.seat.quaternion.copy(seat);
+    m.steering.quaternion.copy(steering);
     if (done) m.winter = value;
   };
   if (presence > 0) {
@@ -870,7 +909,8 @@ function ripple() {
 // Redraws the floor shadow if the scooter's footprint has changed.
 function bakeShadow(hover) {
   const floating = hover ? values.hover.value : 0;
-  const pose = `${values.lean.value.toFixed(3)} ${values.stand.value.toFixed(3)} ${hover} ${floating.toFixed(2)}`;
+  const pose = [values.lean, values.stand, values.steer].map((v) => v.value.toFixed(3)).join(' ')
+    + ` ${hover} ${floating.toFixed(2)}`;
   if (pose === model.shadowPose) return;
   model.shadowPose = pose;
   const yaw = turntable.rotation.y;
@@ -1229,28 +1269,44 @@ function update(next) {
   move('wings', next.wings ? 1 : 0, change(500));
   values.xmas.to(solid ? next.lights?.xmas?.v ?? 0 : 0, change(next.lights?.xmas?.ms ?? 0));
 
+  // Coming out of the ghost, the scooter takes on the pose and lamps it already
+  // has while it fades in. Only what changes after that is played as a movement.
+  const appearing = solid && values.presence.value < 1;
+  const act = (duration) => (appearing ? 0 : duration);
+
   const upright = !solid || next.upright;
-  const appearing = solid && previous?.presence !== 'solid';
+  // When the stand is all the way up or down. The lamps wait for it: on the
+  // scooter it is the stand that switches between parked and ready to drive.
+  let standDone = 0;
   if (!solid) {
     move('stand', 1, 500, { curve: ease.inOut });
     move('lean', 0, 500, { curve: ease.inOut });
+  } else if (appearing) {
+    move('stand', upright ? 1 : 0, 0);
+    move('lean', upright ? 0 : 1, 500, { curve: ease.inOut });
   } else if (!upright) {
     // Lower the stand, then drop onto it.
-    const after = appearing ? 600 : 0;
-    move('stand', 0, 450, { delay: after, curve: ease.inOut });
-    move('lean', 1, 550, { delay: after + 400, curve: ease.drop });
+    if (values.stand.value > 0) standDone = STAND_MS;
+    move('stand', 0, STAND_MS, { curve: ease.inOut });
+    move('lean', 1, 550, { delay: 400, curve: ease.drop });
   } else {
     // Lift the scooter, then fold the stand away.
+    const lift = values.lean.value > 0 ? 350 : 0;
+    if (values.stand.value < 1) standDone = lift + STAND_MS;
     move('lean', 0, 600, { curve: ease.inOut });
-    move('stand', 1, 450, { delay: values.lean.value > 0 ? 350 : 0, curve: ease.inOut });
+    move('stand', 1, STAND_MS, { delay: lift, curve: ease.inOut });
   }
+  move('steer', solid && next.handlebarLocked ? 1 : 0, appearing ? 500 : 700, { curve: ease.inOut });
 
-  // The wheels pick up once the scooter is off its stand.
+  const beam = next.lights?.beam || { v: 0, ms: 0 };
+  // The wheels pick up once it is ready to drive: off its stand, headlight on.
   const driving = solid && next.driving && !still;
-  values.drive.to(driving ? 1 : 0, ms(driving ? 900 : 500), { delay: ms(driving ? 500 : 0), curve: ease.inOut });
+  values.drive.to(driving ? 1 : 0, ms(driving ? 900 : 500), {
+    delay: driving ? standDone + act(beam.ms) : 0, curve: ease.inOut,
+  });
 
   const seatOpen = solid && next.seatOpen;
-  move('seat', seatOpen ? 1 : 0, 650, { curve: ease.inOut });
+  move('seat', seatOpen ? 1 : 0, act(650), { curve: ease.inOut });
   move('view', seatOpen ? 1 : 0, 900, { curve: ease.inOut });
 
   // With the seat shut there is nothing to see, so skip the drop.
@@ -1258,10 +1314,11 @@ function update(next) {
   move('battery1', next.battery1 ? 1 : 0, batteryMs, { curve: ease.inOut });
   move('battery2', next.battery2 ? 1 : 0, batteryMs, { curve: ease.inOut });
 
-  for (const lamp of ['drl', 'beam', 'tail', 'blinkL', 'blinkR']) {
+  for (const lamp of ['drl', 'beam', 'tail']) {
     const light = next.lights?.[lamp] || { v: 0, ms: 0 };
     // Lamps are already lit in a still that is being taken over from.
-    values[lamp].to(solid ? light.v : 0, ms(!previous && next.arrived ? 0 : light.ms));
+    const arrived = !previous && next.arrived;
+    move(lamp, solid ? light.v : 0, arrived ? 0 : act(light.ms), { delay: lamp === 'beam' ? standDone : 0 });
   }
 
   move('ripple', !solid && next.pulse && !still ? 1 : 0, 600, { curve: ease.inOut });
@@ -1509,6 +1566,7 @@ function reset() {
   clearTimeout(returnTimer);
   if (model) endWipe();
   state = null;
+  flash = null;
   hand.held = false;
   for (const v of Object.values(values)) v.reset();
   stepped = null;
