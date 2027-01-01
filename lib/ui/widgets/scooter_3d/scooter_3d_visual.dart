@@ -22,6 +22,10 @@ class Scooter3DVisual extends StatefulWidget {
   final bool blinkerLeft;
   final bool blinkerRight;
   final int? color;
+
+  /// A paint of any colour, worn instead of the one [color] picks. The pictures
+  /// of the flat fallback only come in the latter.
+  final ScooterPaint? paint;
   final bool winter;
   final bool aprilFools;
   final bool halloween;
@@ -55,6 +59,7 @@ class Scooter3DVisual extends StatefulWidget {
     this.aprilFools = false,
     this.halloween = false,
     this.color,
+    this.paint,
     this.seatOpen = false,
     this.primaryBattery = false,
     this.secondaryBattery = false,
@@ -185,6 +190,7 @@ class _Scooter3DVisualState extends State<Scooter3DVisual> {
     final on = _on ? 1.0 : 0.0;
     final blink = _blinkPhase ? 1.0 : 0.0;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final custom = widget.aprilFools ? null : widget.paint;
     return {
       'presence': ghost ? 'ghost' : 'solid',
       'pulse': ghost && (widget.scanning || state == ScooterState.linking),
@@ -197,7 +203,8 @@ class _Scooter3DVisualState extends State<Scooter3DVisual> {
       'seatOpen': widget.seatOpen,
       'battery1': widget.primaryBattery,
       'battery2': widget.secondaryBattery,
-      'paint': scooterColors[widget.aprilFools ? 9 : widget.color ?? 1]?.simpleName ?? 'white',
+      'paint': custom != null ? 'custom' : scooterColors[widget.aprilFools ? 9 : widget.color ?? 1]?.simpleName ?? 'white',
+      if (custom != null) ...{'paintColor': custom.hex, 'glossy': custom.glossy},
       'arrive': widget.rollIn,
       'spin': widget.turntable,
       'showcase': widget.showcase,
@@ -222,9 +229,12 @@ class _Scooter3DVisualState extends State<Scooter3DVisual> {
   /// Anything else gets none, rather than one it would jump away from.
   Widget? _still(BuildContext context) {
     // The hover model, chosen or as a prank, has none either.
-    if (widget.aprilFools || widget.color == 9) return null;
+    if (widget.aprilFools || (widget.paint == null && widget.color == 9)) return null;
     final theme = Theme.of(context).brightness == Brightness.dark ? 'dark' : 'light';
-    if (widget.rollIn && widget.turntable && widget.showcase) return _Still.arrived(theme);
+    // The arrived one is painted, so it would change colour under a custom paint.
+    if (widget.rollIn && widget.turntable && widget.showcase) {
+      return widget.paint == null ? _Still.arrived(theme) : null;
+    }
     if (widget.rollIn || widget.turntable || widget.showcase) return null;
     return _Still.ghost(theme);
   }

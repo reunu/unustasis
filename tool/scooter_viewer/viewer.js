@@ -19,6 +19,16 @@ const FLAT_HALOS = /^Glow_(DRL|Main_Beam|Plate)/;
 const FRONT_SPILL = /^Spill_(L|R|Fender_L|Fender_R)$/;
 // How strongly the orange indicator spill shows on each paint.
 const SPILL_ON_PAINT = { black: 0.35, green: 0.55, gray: 0.75, red: 0.7, blue: 0.6, eclipse: 0.4 };
+// A 'custom' paint takes any colour, the scene's `paintColor`. It is kept out of
+// the tone mapping, which would dull it, and dimmed so that the lit panels come
+// out close to that colour. Glossy adds a clear coat, matte has none.
+const CUSTOM_LEVEL = 0.8;
+const CUSTOM_FINISH = {
+  matte: { roughness: 0.75, clearcoat: 0 },
+  glossy: { roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.02 },
+};
+// A custom paint darker than this takes the white logos.
+const WHITE_LOGOS_BELOW = 0.1;
 
 const FRONT = { yaw: 0, elevation: 6 * DEG, width: 0.9 };
 const REAR_QUARTER = { yaw: -145 * DEG, elevation: 33 * DEG, width: 0.92 };
@@ -952,11 +962,23 @@ function applyGlows(presence) {
     const plate = node.name === 'Spill_Plate';
     const value = values[spillLevel[node.name]].value * presence;
     const strength = dark ? 1 : plate ? 0 : 0.06;
-    const paint = plate ? 1 : SPILL_ON_PAINT[state?.paint] ?? 1;
+    const paint = plate ? 1 : spillOnPaint();
     node.scale.setScalar(1);
     mesh.material.opacity = value * strength * paint * (FRONT_SPILL.test(node.name) ? FRONT_BLINKER : 1);
     node.visible = mesh.material.opacity > 0.001;
   }
+}
+
+// For a custom paint, the darker it is the less the spill shows.
+function spillOnPaint() {
+  if (state?.paint !== 'custom') return SPILL_ON_PAINT[state?.paint] ?? 1;
+  return THREE.MathUtils.lerp(0.4, 1, Math.min(1, Math.sqrt(luminance(state.paintColor) / 0.7)));
+}
+
+// Linear, as the renderer sees the colour: 0 black, 1 white.
+function luminance(hex) {
+  const { r, g, b } = new THREE.Color(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 // Where the camera looks down from: its usual height, moved by the user's drag.
@@ -1244,9 +1266,9 @@ function update(next) {
 
   move('ripple', !solid && next.pulse && !still ? 1 : 0, 600, { curve: ease.inOut });
 
-  if (model && previous?.paint !== next.paint) {
+  if (model && (!previous || paintKey(previous) !== paintKey(next))) {
     const wipe = !still && values.presence.value >= 1 && previous && previous.paint !== 'hover' && next.paint !== 'hover';
-    paint(next.paint, wipe);
+    paint(next, wipe);
   }
   requestFrame();
 }
@@ -1270,11 +1292,52 @@ function softEdge(shader) {
     .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a *= 1.0 - smoothstep( wipeHeight - wipeSoft, wipeHeight + wipeSoft, vWipe );');
 }
 
-function paint(name, wipe) {
+// What a scene asks the scooter to be painted, as one value to compare.
+function paintKey(next) {
+  return next.paint === 'custom' ? `${next.paintColor} ${next.glossy ? 'glossy' : 'matte'}` : next.paint;
+}
+
+// Custom paints still on the scooter, by paintKey.
+const customs = new Map();
+
+function customPaint(white, next) {
+  const key = paintKey(next);
+  let material = customs.get(key);
+  if (!material) {
+    material = new THREE.MeshPhysicalMaterial({
+      name: white.name,
+      side: white.side,
+      toneMapped: false,
+      ...CUSTOM_FINISH[next.glossy ? 'glossy' : 'matte'],
+    });
+    material.color.set(next.paintColor).multiplyScalar(CUSTOM_LEVEL);
+    customs.set(key, material);
+  }
+  return material;
+}
+
+// Any number of colours can be asked for, so those no longer showing are freed.
+function dropCustoms() {
+  for (const [key, material] of customs) {
+    if (model.paintable.some((mesh) => mesh.material === material)) continue;
+    coming.get(material)?.dispose();
+    coming.delete(material);
+    material.dispose();
+    customs.delete(key);
+  }
+}
+
+function paint(next, wipe) {
   endWipe();
-  const index = Math.max(0, VARIANTS.indexOf(name));
+  dropCustoms();
+  const custom = next.paint === 'custom';
+  // Apart from its body, a custom paint goes by the black or the white scooter.
+  const like = custom ? (luminance(next.paintColor) < WHITE_LOGOS_BELOW ? 'black' : 'white') : next.paint;
+  const index = Math.max(0, VARIANTS.indexOf(like));
+  const white = VARIANTS.indexOf('white');
   for (const mesh of model.paintable) {
-    const material = mesh.userData.paints[index];
+    const body = mesh.userData.paints[white].name === 'Body_Paint';
+    const material = custom && body ? customPaint(mesh.userData.paints[white], next) : mesh.userData.paints[index];
     if (mesh.material === material) continue;
     if (!wipe) {
       mesh.material = material;
