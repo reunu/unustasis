@@ -25,6 +25,9 @@ subprojects {
         afterEvaluate {
             if (project.hasProperty('android')) {
                 project.android {
+                    // Some plugins still compile against an API level that is too
+                    // old for the libraries Flutter brings along.
+                    compileSdkVersion rootProject.project(':app').android.compileSdkVersion
                     if (it.hasProperty('compileOptions')) {
                         compileOptions {
                             sourceCompatibility = JavaVersion.VERSION_11
