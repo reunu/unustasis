@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 
+import '../../../domain/license_plate.dart';
 import '../../../domain/scooter_colors.dart';
 
 /// How bright a lamp is to be, and how many milliseconds it takes to get there.
@@ -21,6 +22,7 @@ class Scooter3DLook {
     this.blinkRight = false,
     this.paint = 'white',
     this.customPaint,
+    this.plate = (top: 'STA', bottom: 'SIS'),
     this.arrive = false,
     this.spin = false,
     this.showcase = false,
@@ -63,6 +65,7 @@ class Scooter3DLook {
 
   /// Worn instead of [paint].
   final ScooterPaint? customPaint;
+  final LicensePlate plate;
 
   /// Roll into view when first shown, instead of appearing out of a ghost.
   final bool arrive;

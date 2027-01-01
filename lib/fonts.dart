@@ -14,5 +14,8 @@ void configureBundledFonts() {
     yield LicenseEntryWithLineBreaks([
       'Abel',
     ], await rootBundle.loadString('assets/fonts/Abel-OFL.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'D-DIN',
+    ], await rootBundle.loadString('assets/fonts/D-DIN-OFL.txt'));
   });
 }

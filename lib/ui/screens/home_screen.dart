@@ -24,6 +24,7 @@ import 'package:unustasis/ui/icons/icomoon.dart';
 import 'package:unustasis/ui/theme/theme_helper.dart';
 import 'package:unustasis/ui/screens/onboarding_screen.dart';
 import 'package:unustasis/scooter_service.dart';
+import 'package:unustasis/domain/license_plate.dart';
 import 'package:unustasis/domain/scooter_state.dart';
 import 'package:unustasis/domain/scooter_vehicle_state.dart';
 import 'package:unustasis/domain/scooter_power_state.dart';
@@ -462,6 +463,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 blinkerLeft: context.select((ScooterService service) => service.blinkers.left),
                                 blinkerRight: context.select((ScooterService service) => service.blinkers.right),
+                                plate: context.select(
+                                  (ScooterService service) => placeholderPlate(
+                                    service.selectedScooterId ?? '',
+                                    librescoot: service.identity.isLibrescoot == true,
+                                  ),
+                                ),
                                 winter: _snowing,
                                 aprilFools: _forceHover,
                                 halloween: _fall && context.isDarkMode,

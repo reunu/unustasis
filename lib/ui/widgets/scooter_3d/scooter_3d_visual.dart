@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../domain/license_plate.dart';
 import '../../../domain/scooter_colors.dart';
 import '../../../domain/scooter_state.dart';
 import '../scooter_visual.dart';
@@ -27,6 +28,7 @@ class Scooter3DVisual extends StatefulWidget {
   /// A paint of any colour, worn instead of the one [color] picks. The pictures
   /// of the flat fallback only come in the latter.
   final ScooterPaint? paint;
+  final LicensePlate plate;
   final bool winter;
   final bool aprilFools;
   final bool halloween;
@@ -62,6 +64,7 @@ class Scooter3DVisual extends StatefulWidget {
     this.halloween = false,
     this.color,
     this.paint,
+    this.plate = (top: 'STA', bottom: 'SIS'),
     this.handlebarLocked = false,
     this.seatOpen = false,
     this.primaryBattery = false,
@@ -195,6 +198,7 @@ class _Scooter3DVisualState extends State<Scooter3DVisual> {
       blinkRight: widget.blinkerRight,
       paint: scooterColors[widget.aprilFools ? 9 : widget.color ?? 1]?.simpleName ?? 'white',
       customPaint: widget.aprilFools ? null : widget.paint,
+      plate: widget.plate,
       arrive: widget.rollIn,
       spin: widget.turntable,
       showcase: widget.showcase,

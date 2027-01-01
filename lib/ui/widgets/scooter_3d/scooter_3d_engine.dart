@@ -120,6 +120,7 @@ class Scooter3DEngine {
       if (sweep) _motion.startWipe();
     }
     if (look.winter) _winter ??= _makeWinter(model);
+    model.write(look.plate).then((_) => _view.requestFrame());
     _view.requestFrame();
   }
 

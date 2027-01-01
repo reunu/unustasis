@@ -8,11 +8,13 @@ import 'package:flutter_scene/gpu.dart' as gpu;
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart';
 
+import '../../../domain/license_plate.dart';
 import '../../../domain/scooter_colors.dart';
 import 'scooter_3d_camera.dart';
 import 'scooter_3d_look.dart';
 import 'scooter_3d_materials.dart';
 import 'scooter_3d_motion.dart';
+import 'scooter_3d_plate.dart';
 import 'scooter_3d_shadow.dart';
 import 'scooter_3d_wings.dart';
 import 'scooter_3d_winter.dart';
@@ -179,6 +181,10 @@ class Scooter3DModel {
   late final double _hoverDrop;
 
   Scooter3DLook? _painted;
+
+  /// The picture that has the license plate in it, encoded, and what to write there.
+  late final Uint8List _trim;
+  LicensePlate? _plate;
   (double, double) _sweep = (0, 0.7);
   String? _shadowPose;
 
@@ -213,6 +219,7 @@ class Scooter3DModel {
 
   Future<void> _build(Node root, _Glb file) async {
     _root = root;
+    _trim = Uint8List.fromList(file.materialTexture('Trim'));
     final nodes = file.extras('nodes');
     final materials = file.extras('materials');
     _hoverParts = _named('Hover_Parts')..localTransform = Matrix4.identity();
@@ -672,6 +679,20 @@ class Scooter3DModel {
       if (!at.visible) return false;
     }
     return true;
+  }
+
+  // ---- license plate -------------------------------------------------------
+
+  /// Puts [plate] on the scooter's license plate.
+  Future<void> write(LicensePlate plate) async {
+    if (plate == _plate) return;
+    _plate = plate;
+    final image = await Scooter3DPlate.write(plate, _trim);
+    final texture = await Texture2D.fromImage(image);
+    image.dispose();
+    if (plate != _plate) return; // overtaken by another one
+    final trim = _parts.firstWhere((part) => part.node.name == 'Swingarm' && part.name == 'Trim').surface;
+    trim.material.parameters.setTextureSource('color_map', texture);
   }
 
   // ---- every frame ---------------------------------------------------------

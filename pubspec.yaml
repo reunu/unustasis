@@ -152,6 +152,7 @@ flutter:
     - assets/fonts/Nunito-OFL.txt
     - assets/fonts/KodeMono-OFL.txt
     - assets/fonts/Abel-OFL.txt
+    - assets/fonts/D-DIN-OFL.txt
     - assets/icons/
     - flutter_scene_generated/
     - path: flutter_scene_generated/metal_ios/
@@ -182,6 +183,10 @@ flutter:
     - family: Abel
       fonts:
         - asset: assets/fonts/Abel-Regular.ttf
+    - family: D-DIN Condensed
+      fonts:
+        - asset: assets/fonts/D-DINCondensed-Bold.ttf
+          weight: 700
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/assets-and-images/#resolution-aware
