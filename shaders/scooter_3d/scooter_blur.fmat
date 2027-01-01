@@ -1,0 +1,29 @@
+// Softens what scooter_height.fmat drew, along one direction at a time.
+material {
+  name: "ScooterBlur",
+  shading_model: unlit,
+  culling: none,
+  parameters: [
+    // One texel along the direction to blur in.
+    { type: vec2, name: along, default: [0, 0] },
+    { type: sampler2d, name: color_map, hint: default_black },
+  ],
+}
+
+fragment {
+  void Surface(inout MaterialInputs material) {
+    highp vec2 uv = GetUV0();
+    vec2 sum = vec2(0.0);
+    vec2 total = vec2(0.0);
+    for (int i = -14; i <= 14; i++) {
+      float at = float(i);
+      // The wide patch every other texel, the tight one on each.
+      float wide = exp(-at * at / 56.2);
+      float tight = exp(-at * at / 16.8);
+      sum.r += wide * texture(color_map, uv + 2.0 * at * material_params.along).r;
+      sum.g += tight * texture(color_map, uv + at * material_params.along).g;
+      total += vec2(wide, tight);
+    }
+    material.base_color = vec4(sum / total, 0.0, 1.0);
+  }
+}

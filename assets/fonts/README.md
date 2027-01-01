@@ -27,6 +27,12 @@ its descriptor in `google_fonts` 6.3.3 (`part_n.g.dart` / `part_k.g.dart`).
 | Nunito-Regular.ttf | 125504 | 6f96017e762896b4cf3c2db345d41d7a72a3720a95698c3cd47020bf433db435 |
 | KodeMono-Regular.ttf | 43452 | 6261ece2db7c0ce519f62a9cba501e50b3eed789c91436a955e4bc4a37ee3e3e |
 | Abel-Regular.ttf | 35220 | 8809dcad25318225052f88333e208c5aad4adcb7b2c934c135735ec19aa410b4 |
+| D-DINCondensed-Bold.ttf | 50116 | 664e694799db84a910f08edc717916763a2e3f23ee44b4530769968768b34293 |
+
+D-DIN Condensed Bold, the lettering on the 3D scooter's license plate, is not from
+Google Fonts but the unmodified file from
+[amcchord/datto-d-din](https://github.com/amcchord/datto-d-din), whose OFL-1.1.txt
+is D-DIN-OFL.txt here.
 
 Nunito reports version 3.602; Kode Mono reports version 1.206. Both are licensed
 under the SIL Open Font License 1.1. The accompanying unmodified licenses match

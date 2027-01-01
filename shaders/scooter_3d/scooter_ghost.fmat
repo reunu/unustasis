@@ -1,0 +1,39 @@
+// The scooter while it is out of reach: a shell that is densest at its edges,
+// with ripples running through it during a search.
+material {
+  name: "ScooterGhost",
+  shading_model: unlit,
+  blending: alpha,
+  culling: none,
+  depth_write: false,
+  render_order: 3,
+  parameters: [
+    // As it shows on screen, not linear.
+    { type: vec3, name: color, default: [0.53, 0.6, 0.67] },
+    { type: float, name: opacity, default: 1 },
+    // How solid a surface seen head-on is.
+    { type: float, name: face, default: 0.15 },
+    // 0 still, 1 rippling, and how many ripples have passed.
+    { type: float, name: ripple, default: 0 },
+    { type: float, name: phase, default: 0 },
+  ],
+}
+
+fragment {
+  // How far one ripple is from the next (1 unit is 2 m).
+  const float kRippleLength = 0.55;
+
+  void Surface(inout MaterialInputs material) {
+    float facing = abs(dot(GetWorldNormal(), GetViewDirection()));
+    float shell =
+        material_params.face + 0.55 * pow(1.0 - min(facing, 1.0), 1.5);
+    // Ripples run from the front wheel up to the tail.
+    highp vec3 at = GetWorldPosition();
+    highp float along = at.y - 0.6 * at.z;
+    float wave = 0.5 + 0.5 * cos(6.28318 *
+        (along / kRippleLength - material_params.phase));
+    shell *= mix(1.0, 0.18 + 1.6 * wave * wave, material_params.ripple);
+    material.base_color = vec4(material_params.color,
+                               min(shell * material_params.opacity, 1.0));
+  }
+}

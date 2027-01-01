@@ -1,0 +1,19 @@
+// The scooter seen from under the floor, as scooter_shadow.fmat needs it: how
+// near the ground it is, widely (red) and closely (green).
+material {
+  name: "ScooterHeight",
+  shading_model: unlit,
+  culling: none,
+  parameters: [
+    { type: float, name: ground, default: 0 },
+  ],
+}
+
+fragment {
+  void Surface(inout MaterialInputs material) {
+    highp float height = GetWorldPosition().y - material_params.ground;
+    material.base_color = vec4(
+        pow(1.0 - clamp(height / 0.55, 0.0, 1.0), 1.6),
+        1.0 - smoothstep(0.004, 0.05, height), 0.0, 1.0);
+  }
+}

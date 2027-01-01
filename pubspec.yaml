@@ -82,6 +82,11 @@ dependencies:
   flutter_svg: ^2.0.17
   share_plus: ^12.0.2
   gal: ^3.0.1
+  # Renders the 3D scooter (assets/scooter_3d).
+  flutter_scene: ^0.25.2
+  # For hook/build.dart, which compiles the scooter's materials.
+  hooks: any
+  vector_math: any
   video_player: ^2.11.1
 
 dev_dependencies:
@@ -115,6 +120,15 @@ flutter_launcher_icons:
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
+# Shaders the 3D scooter does not need, left out of the app.
+hooks:
+  user_defines:
+    flutter_scene:
+      material_features:
+        parallax_occlusion: false
+        canvas: false
+        terrain: false
+
 # The following section is specific to Flutter packages.
 flutter:
 
@@ -127,6 +141,7 @@ flutter:
   assets:
     - images/scooter/
     - images/scooter/seasonal/
+    - assets/scooter_3d/
     - images/battery/
     - images/decoration/
     - images/librescoot/
@@ -137,7 +152,23 @@ flutter:
     - assets/fonts/Nunito-OFL.txt
     - assets/fonts/KodeMono-OFL.txt
     - assets/fonts/Abel-OFL.txt
+    - assets/fonts/D-DIN-OFL.txt
     - assets/icons/
+    - flutter_scene_generated/
+    - path: flutter_scene_generated/metal_ios/
+      platforms:
+        - ios
+    - path: flutter_scene_generated/metal_desktop/
+      platforms:
+        - macos
+    - path: flutter_scene_generated/opengl_es_vulkan/
+      platforms:
+        - android
+        - linux
+        - windows
+    - path: flutter_scene_generated/opengl_es/
+      platforms:
+        - web
 
   fonts:
     - family: icomoon
@@ -152,6 +183,10 @@ flutter:
     - family: Abel
       fonts:
         - asset: assets/fonts/Abel-Regular.ttf
+    - family: D-DIN Condensed
+      fonts:
+        - asset: assets/fonts/D-DINCondensed-Bold.ttf
+          weight: 700
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/assets-and-images/#resolution-aware

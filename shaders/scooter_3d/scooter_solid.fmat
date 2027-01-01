@@ -1,0 +1,177 @@
+// The scooter's surfaces, snow and wings included, lit by the sky alone.
+material {
+  name: "ScooterSolid",
+  shading_model: lit,
+  culling: none,
+  directional_light: false,
+  parameters: [
+    { type: vec2, name: view, default: [1, 1] },
+    { type: vec3, name: color, default: [1, 1, 1] },
+    { type: vec3, name: emissive, default: [0, 0, 0] },
+    { type: float, name: metallic, default: 0 },
+    { type: float, name: roughness, default: 1 },
+    // How much of the sky's light it takes.
+    { type: float, name: sky, default: 1 },
+    // Of a painted surface: 1 matte with metal flakes in it, 2 a clear coat.
+    { type: float, name: finish, default: 0 },
+    // 1 keeps its color out of the tone mapping.
+    { type: float, name: plain, default: 0 },
+    { type: float, name: opacity, default: 1 },
+    // 1 where it mixes with what is behind it, see scooter_display.glsl.
+    { type: float, name: layered, default: 0 },
+    // The height a paint sweeping up the scooter has reached, and how far above
+    // and below that it mixes with the old one.
+    { type: vec2, name: wipe, default: [1000, 1] },
+    { type: vec4, name: light_transform, default: [0, 0, 1, 1] },
+    { type: sampler2d, name: color_map, hint: default_white },
+    // Occlusion, roughness and metalness.
+    { type: sampler2d, name: surface_map, hint: default_white },
+    { type: sampler2d, name: normal_map, hint: default_normal },
+    { type: sampler2d, name: light_map, hint: default_white },
+  ],
+}
+
+fragment {
+  #include <scooter_display.glsl>
+
+  void Surface(inout MaterialInputs material) {
+    highp vec2 uv = GetUV0();
+    vec4 surface = texture(surface_map, uv);
+    vec3 normal = GetWorldNormal();
+    material.base_color = vec4(SRGBToLinear(texture(color_map, uv).rgb) *
+        GetVertexColor().rgb * material_params.color, 1.0);
+    // Where the surface curves within a pixel, its highlight widens.
+    vec3 curve = max(abs(dFdx(normal)), abs(dFdy(normal)));
+    float widened = max(curve.x, max(curve.y, curve.z));
+    material.roughness =
+        min(max(surface.g * material_params.roughness, 0.0525) + widened, 1.0);
+    material.metallic = surface.b * material_params.metallic;
+    material.occlusion = surface.r;
+    material.normal =
+        PerturbNormal(normal_map, normal, v_viewvector, uv, 1.0);
+    highp vec2 light_uv = uv * material_params.light_transform.zw +
+                          material_params.light_transform.xy;
+    material.emissive = material_params.emissive *
+                        SRGBToLinear(texture(light_map, light_uv).rgb);
+  }
+
+  highp vec3 SkyReflection(vec3 normal, float roughness) {
+    vec3 mirrored = reflect(-GetViewDirection(), normal);
+    // Rough surfaces do not gather light from behind themselves.
+    vec3 toward = normalize(mix(mirrored, normal, roughness * roughness));
+    return SampleRadianceEnv(prefiltered_radiance, toward, roughness);
+  }
+
+  void Ambient(MaterialInputs material, inout AmbientContext ambient) {
+    float roughness = material.roughness;
+    ambient.irradiance *= material_params.sky;
+    ambient.radiance = SkyReflection(material.normal, roughness) *
+                       material_params.sky;
+    float facing =
+        clamp(dot(material.normal, GetViewDirection()), 0.0, 1.0);
+    float open = material.occlusion;
+    ambient.specular_occlusion = clamp(
+        pow(facing + open, exp2(-16.0 * roughness - 1.0)) - 1.0 + open,
+        0.0, 1.0);
+  }
+
+  // The light from a lamp at [center] that reaches [size] from its middle, in the
+  // direction [toward]. It is brightest along one side and fades out towards the
+  // other. [soft] is the width of its edge.
+  highp float Lamp(highp vec3 toward, highp vec3 center, highp vec2 size, highp float side, highp float soft) {
+    highp vec3 right = normalize(vec3(center.z, 0.0, -center.x));
+    highp vec3 up = cross(center, right);
+    highp float ahead = dot(toward, center);
+    highp vec2 at = vec2(dot(toward, right), dot(toward, up)) / max(ahead, 0.01);
+    highp vec2 edge = vec2(soft) + min(fwidth(at), 0.3);
+    highp vec2 inside = 1.0 - smoothstep(size - edge, size + edge, abs(at));
+    float fading = smoothstep(-1.3, 1.0, side * at.x / size.x);
+    return inside.x * inside.y * fading * fading * smoothstep(0.1, 0.4, ahead);
+  }
+
+  // What a clear coat mirrors. The sky alone would leave it without highlights.
+  highp float Lamps(highp vec3 toward, highp float soft) {
+    highp float sky = smoothstep(-0.06 - soft, 0.10 + soft, toward.y);
+    highp float light = 0.10 + 0.75 * sky * (1.0 - 0.75 * smoothstep(0.0, 0.8, toward.y));
+    light += 13.0 * Lamp(toward, normalize(vec3(-0.88, 0.30, 0.50)), vec2(0.20, 0.75), 1.0, soft);
+    light += 9.0 * Lamp(toward, normalize(vec3(0.82, 0.34, 0.58)), vec2(0.34, 0.70), -1.0, soft);
+    light += 6.0 * Lamp(toward, normalize(vec3(-0.75, 0.30, -0.65)), vec2(0.25, 0.60), -1.0, soft);
+    light += 6.0 * Lamp(toward, normalize(vec3(0.75, 0.30, -0.65)), vec2(0.20, 0.60), 1.0, soft);
+    light += 7.0 * Lamp(toward, normalize(vec3(-0.45, 1.0, 0.10)), vec2(0.16, 0.95), 1.0, soft);
+    return light;
+  }
+
+  // How much of the light from above metal flakes, which lie only roughly flat
+  // in the paint, throw at the viewer.
+  highp float Sheen(highp vec3 mirrored) {
+    highp vec2 toward = vec2(dot(mirrored, normalize(vec3(-0.60, 0.60, 0.53))),
+                             dot(mirrored, normalize(vec3(0.65, 0.65, 0.39))));
+    toward = max(toward, 0.0);
+    highp vec2 wide = pow(toward, vec2(2.5));
+    highp vec2 near = pow(toward, vec2(9.0));
+    return dot(wide + near, vec2(0.5, 0.3));
+  }
+
+  highp vec3 Random(highp vec2 cell) {
+    highp vec3 p = fract(cell.xyx * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.xxy + p.yzz) * p.zyx);
+  }
+
+  // The flakes one by one: a fine grain, in which others light up as the
+  // scooter turns. They are about as large as a pixel however near it is, and
+  // in between two sizes fade from one to the other.
+  highp float Grain(highp vec3 mirrored) {
+    highp vec2 uv = GetUV0();
+    highp float pixel = max(length(dFdx(uv)), length(dFdy(uv)));
+    highp float level = log2(max(pixel, 1e-6));
+    highp vec2 cell = uv / exp2(floor(level));
+    highp vec3 tilt = mix(Random(floor(cell)), Random(floor(0.5 * cell)),
+                          fract(level)) - 0.5;
+    return dot(tilt, mirrored);
+  }
+
+  // Keeps a bright paint from turning into a plain white, and its shine visible.
+  highp vec3 Shoulder(highp vec3 color) {
+    highp float top = max(color.r, max(color.g, max(color.b, 0.001)));
+    highp float over = max(top - 0.55, 0.0);
+    return color * (min(top, 0.55) + 0.45 * (1.0 - exp(-over / 0.45))) / top;
+  }
+
+  highp vec4 Composite(MaterialInputs material, LightingResult lit) {
+    highp vec3 color =
+        lit.indirect_diffuse + lit.indirect_specular + lit.emissive;
+    bool matte = material_params.finish == 1.0;
+    bool coated = material_params.finish > 1.5;
+    // A paint shines through its flakes or its clear coat alone.
+    if (matte || coated) color = lit.indirect_diffuse + lit.emissive;
+    color = material_params.plain > 0.5 ? Shoulder(color) : ScooterTone(color);
+    // Edges narrower than a pixel would glitter.
+    highp vec3 normal = normalize(GetWorldNormal());
+    highp vec3 bend = fwidth(normal);
+    float calm = 1.0 - smoothstep(0.1, 0.5, max(bend.x, max(bend.y, bend.z)));
+    highp vec3 mirrored = reflect(-GetViewDirection(), normal);
+    highp vec3 shine = vec3(0.0);
+    if (matte) {
+      // Mostly in the color of the paint around the flakes.
+      vec3 metal = 1.3 * material.base_color.rgb + 0.05;
+      shine = metal * Sheen(mirrored) * (1.0 + 0.6 * Grain(mirrored));
+    }
+    if (coated) {
+      float away = 1.0 - clamp(dot(normal, GetViewDirection()), 0.2, 1.0);
+      // Fine scratches blur what it mirrors a little, and take some of it away.
+      shine = vec3(0.85 * (0.04 + 0.96 * pow(away, 5.0)) * Lamps(mirrored, 0.13));
+    }
+    // Adds up like light but never beyond white.
+    color += (1.0 - color) * (1.0 - exp(-calm * shine));
+    if (material_params.layered > 0.5) color = ScooterEncode(color);
+    highp float along =
+        dot(GetWorldPosition(), normalize(vec3(0.35, 1.0, 0.0)));
+    float alpha = material_params.opacity *
+        ScooterRim(material_params.view) *
+        (1.0 - smoothstep(material_params.wipe.x - material_params.wipe.y,
+                          material_params.wipe.x + material_params.wipe.y,
+                          along));
+    return vec4(color * alpha, alpha);
+  }
+}

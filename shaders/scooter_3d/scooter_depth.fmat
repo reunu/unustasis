@@ -1,0 +1,13 @@
+// Takes up room without showing, so that a half transparent scooter shows its
+// front surface and not its insides.
+material {
+  name: "ScooterDepth",
+  shading_model: unlit,
+  culling: none,
+}
+
+fragment {
+  void Surface(inout MaterialInputs material) {
+    material.base_color = vec4(0.0);
+  }
+}

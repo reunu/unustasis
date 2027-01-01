@@ -1,0 +1,28 @@
+// The scooter's shadow on the floor: a tight, dark patch under whatever touches
+// it and a wide, faint one under the bodywork.
+material {
+  name: "ScooterShadow",
+  shading_model: unlit,
+  blending: alpha,
+  culling: none,
+  depth_write: false,
+  parameters: [
+    { type: vec2, name: view, default: [1, 1] },
+    { type: float, name: opacity, default: 0 },
+    { type: sampler2d, name: cover, hint: default_black },
+  ],
+}
+
+fragment {
+  #include <scooter_display.glsl>
+
+  void Surface(inout MaterialInputs material) {
+    vec2 near = texture(cover, GetUV0()).rg;
+    float body = min(near.r * 1.05, 1.0) * 0.85;
+    float touch = min(near.g * 1.7, 1.0);
+    float dark = 1.0 - (1.0 - body) * (1.0 - touch);
+    material.base_color =
+        vec4(0.0, 0.0, 0.0, dark * material_params.opacity *
+                                ScooterRim(material_params.view));
+  }
+}

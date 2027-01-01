@@ -795,6 +795,20 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
   /// service re-arms it as usual once the scooter is parked again.
   Future<void> disarmAlarm() => actions.disarmAlarm();
   Future<void> blink({required bool left, required bool right}) => actions.blink(left: left, right: right);
+
+  // The blinkers as last set from the app. They count only for as long as the
+  // connection they were set on lasts.
+  ({bool left, bool right}) _blinkers = (left: false, right: false);
+  Object? _blinkersConnection;
+  ({bool left, bool right}) get blinkers =>
+      connected && identical(_blinkersConnection, connectionToken) ? _blinkers : (left: false, right: false);
+
+  void _showBlinkers(bool left, bool right) {
+    _blinkers = (left: left, right: right);
+    _blinkersConnection = connectionToken;
+    notifyListeners();
+  }
+
   Future<void> hazard({int times = 1}) => actions.hazard(times: times);
   Future<void> wakeUp() => actions.wakeUp();
   Future<void> hibernate() => actions.hibernate();
@@ -1089,6 +1103,8 @@ class _ServiceTelemetryEffects implements ScooterTelemetryEffects {
 
   @override
   void aggregateTransition(ScooterState? previous, ScooterState? next) {
+    // The scooter turns its blinkers off as it goes to stand-by.
+    if (next == ScooterState.standby && previous != next) service._showBlinkers(false, false);
     service._rearmKeylessOnPark(previous, next);
     service.actions.aggregateTransition(previous, next);
   }
@@ -1100,6 +1116,9 @@ class _ServiceTelemetryEffects implements ScooterTelemetryEffects {
 class _ServiceActionEffects implements ScooterActionEffects {
   _ServiceActionEffects(this.service);
   final ScooterService service;
+  @override
+  void blinked(bool left, bool right) => service._showBlinkers(left, right);
+
   @override
   void acknowledged(ActionEvent event) =>
       acknowledgeAppAction(event, readings: service._readingsFor(event.kind, event.scooterId));

@@ -1,0 +1,29 @@
+// Pictures of light: the halos around lamps, the light they throw on what is
+// around them, and the glow under the hover model.
+material {
+  name: "ScooterGlow",
+  shading_model: unlit,
+  blending: alpha,
+  culling: none,
+  depth_write: false,
+  parameters: [
+    { type: vec2, name: view, default: [1, 1] },
+    { type: vec4, name: color, default: [1, 1, 1, 1] },
+    { type: float, name: toned, default: 0 },
+    { type: sampler2d, name: color_map, hint: default_white },
+  ],
+}
+
+fragment {
+  #include <scooter_display.glsl>
+
+  void Surface(inout MaterialInputs material) {
+    vec4 picture = texture(color_map, GetUV0());
+    vec4 tint = GetVertexColor() * material_params.color;
+    highp vec3 color = SRGBToLinear(picture.rgb) * tint.rgb;
+    if (material_params.toned > 0.5) color = ScooterTone(color);
+    material.base_color = vec4(
+        ScooterEncode(color),
+        picture.a * tint.a * ScooterRim(material_params.view));
+  }
+}
