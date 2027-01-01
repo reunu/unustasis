@@ -9,6 +9,14 @@ import 'blue_plus_mockable.dart';
 
 final _log = Logger('BleScanner');
 
+/// A range scan did not start, failed, or ended before its window was over.
+class ScanIncompleteException implements Exception {
+  const ScanIncompleteException();
+
+  @override
+  String toString() => 'The scan did not run to completion';
+}
+
 class BleScanner {
   final FlutterBluePlusMockable _flutterBluePlus;
 
@@ -101,16 +109,21 @@ class BleScanner {
   }
 
   /// Which of [ids] are reachable right now. Best effort: a failed scan yields
-  /// whatever was seen before it gave up.
+  /// whatever was seen before it gave up, unless [requireComplete] is set, which
+  /// throws [ScanIncompleteException] for a scan that did not start or was cut
+  /// short.
   Future<Set<String>> idsInRange(List<String> ids,
-      {Duration settle = const Duration(seconds: 3)}) async {
+      {Duration settle = const Duration(seconds: 3),
+      bool requireComplete = false}) async {
     if (ids.isEmpty) return <String>{};
     final Set<String> found = {};
+    bool running = false;
     await _collect(
       getNearbyScooters(
         getIds: ({required bool onlyAutoConnect}) async => ids,
         preferSavedScooters: true,
         withRemoteIds: ids,
+        onRunning: (value) => running = value,
       ),
       (device) {
         final String id = device.remoteId.toString();
@@ -118,6 +131,9 @@ class BleScanner {
       },
       settle,
     );
+    if (requireComplete && !running) {
+      throw const ScanIncompleteException();
+    }
     return found;
   }
 
@@ -147,6 +163,7 @@ class BleScanner {
         getIds,
     bool preferSavedScooters = true,
     List<String>? withRemoteIds,
+    void Function(bool running)? onRunning,
   }) {
     final foundScooterCache = <BluetoothDevice>{};
     StreamSubscription<List<ScanResult>>? resultsSub;
@@ -176,6 +193,7 @@ class BleScanner {
     }
 
     Future<void> finish() async {
+      onRunning?.call(false);
       await cleanup();
       // Never await close here: a cancelled or paused consumer need not
       // receive done. onCancel itself waits only for resource cleanup.
@@ -204,6 +222,10 @@ class BleScanner {
               controller.add(result.device);
             }
           }
+        }, onError: (Object e, StackTrace stack) {
+          // Android reports some refusals only after startScan has returned.
+          _log.warning("Scan failed", e, stack);
+          unawaited(finish());
         });
         scanningSub = _flutterBluePlus.isScanning.listen((active) {
           if (ended) return;
@@ -226,6 +248,7 @@ class BleScanner {
           if (_flutterBluePlus.isScanningNow) await _flutterBluePlus.stopScan();
           return;
         }
+        onRunning?.call(true);
         scanStarted |= _flutterBluePlus.isScanningNow;
         watchdog = Timer(const Duration(seconds: 35), () {
           _log.warning(

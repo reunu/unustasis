@@ -211,6 +211,58 @@ void main() {
     expectClean(blue);
   });
 
+  final incomplete = <String, void Function()>{
+    'is refused': () => blue.onStart = () async => throw StateError('refused'),
+    'never gets going': () => blue.onStart = () => Completer<void>().future,
+    'fails after starting': () => blue.onStart = () async {
+          blue.setScanning(true);
+          Timer(const Duration(seconds: 1), () {
+            blue.results.addError(StateError('too frequent'));
+            blue.setScanning(false);
+          });
+        },
+    'is cut short': () => blue.onStart = () async {
+          blue.setScanning(true);
+          Timer(const Duration(seconds: 1), () => blue.setScanning(false));
+        },
+  };
+  for (final entry in incomplete.entries) {
+    testWidgets(
+        'idsInRange tells an incomplete scan from an empty range: it ${entry.key}',
+        (tester) async {
+      entry.value();
+      Object? error;
+      scanner
+          .idsInRange([savedId, otherId], requireComplete: true).then((_) {},
+              onError: (Object e) {
+        error = e;
+      });
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
+      expect(error, isA<ScanIncompleteException>());
+
+      Set<String>? found;
+      scanner.idsInRange([savedId, otherId]).then((v) => found = v);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
+      expect(found, isEmpty, reason: 'best effort stays the default');
+      await flushStreams(tester);
+    });
+  }
+
+  testWidgets('idsInRange accepts a full scan that heard nothing',
+      (tester) async {
+    Set<String>? found;
+    scanner.idsInRange([savedId, otherId], requireComplete: true).then((v) {
+      found = v;
+    });
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 4));
+    expect(found, isEmpty);
+    await flushStreams(tester);
+    expectClean(blue);
+  });
+
   testWidgets('returns first saved system device in system order without scan',
       (tester) async {
     savedIds = [thirdId, savedId];
