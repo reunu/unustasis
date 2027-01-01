@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 
 /// Credits for bundled third-party artwork, shown on the app's license page.
 void configureAssetLicenses() {
@@ -11,10 +10,6 @@ void configureAssetLicenses() {
       'Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0).\n'
       'https://librescoot.org/license/\n'
       'https://creativecommons.org/licenses/by-nc-sa/4.0/',
-    );
-    yield LicenseEntryWithLineBreaks(
-      ['three.js'],
-      await rootBundle.loadString('assets/scooter_3d/THREE_LICENSE'),
     );
   });
 }

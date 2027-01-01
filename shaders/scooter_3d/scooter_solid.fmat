@@ -1,0 +1,103 @@
+// The scooter's surfaces, snow and wings included, lit by the studio alone.
+material {
+  name: "ScooterSolid",
+  shading_model: lit,
+  culling: none,
+  directional_light: false,
+  parameters: [
+    { type: vec3, name: color, default: [1, 1, 1] },
+    { type: vec3, name: emissive, default: [0, 0, 0] },
+    { type: float, name: metallic, default: 0 },
+    { type: float, name: roughness, default: 1 },
+    // How much of the studio's light it takes.
+    { type: float, name: studio, default: 1 },
+    // A clear coat over it all, and how rough that is.
+    { type: float, name: coat, default: 0 },
+    { type: float, name: coat_roughness, default: 0 },
+    // 1 keeps its color out of the tone mapping.
+    { type: float, name: plain, default: 0 },
+    { type: float, name: opacity, default: 1 },
+    // 1 where it mixes with what is behind it, see scooter_display.glsl.
+    { type: float, name: layered, default: 0 },
+    // The height a paint sweeping up the scooter has reached, and how far above
+    // and below that it mixes with the old one.
+    { type: vec2, name: wipe, default: [1000, 1] },
+    { type: vec4, name: light_transform, default: [0, 0, 1, 1] },
+    { type: sampler2d, name: color_map, hint: default_white },
+    // Occlusion, roughness and metalness.
+    { type: sampler2d, name: surface_map, hint: default_white },
+    { type: sampler2d, name: normal_map, hint: default_normal },
+    { type: sampler2d, name: light_map, hint: default_white },
+  ],
+}
+
+fragment {
+  #include <scooter_display.glsl>
+
+  void Surface(inout MaterialInputs material) {
+    highp vec2 uv = GetUV0();
+    vec4 surface = texture(surface_map, uv);
+    vec3 normal = GetWorldNormal();
+    material.base_color = vec4(SRGBToLinear(texture(color_map, uv).rgb) *
+        GetVertexColor().rgb * material_params.color, 1.0);
+    // Where the surface curves within a pixel, its highlight widens.
+    vec3 curve = max(abs(dFdx(normal)), abs(dFdy(normal)));
+    float widened = max(curve.x, max(curve.y, curve.z));
+    material.roughness =
+        min(max(surface.g * material_params.roughness, 0.0525) + widened, 1.0);
+    material.metallic = surface.b * material_params.metallic;
+    material.occlusion = surface.r;
+    material.normal =
+        PerturbNormal(normal_map, normal, v_viewvector, uv, 1.0);
+    highp vec2 light_uv = uv * material_params.light_transform.zw +
+                          material_params.light_transform.xy;
+    material.emissive = material_params.emissive *
+                        SRGBToLinear(texture(light_map, light_uv).rgb);
+  }
+
+  highp vec3 StudioReflection(vec3 normal, float roughness) {
+    vec3 mirrored = reflect(-GetViewDirection(), normal);
+    // Rough surfaces do not gather light from behind themselves.
+    vec3 toward = normalize(mix(mirrored, normal, roughness * roughness));
+    return SampleRadianceEnv(prefiltered_radiance, toward, roughness);
+  }
+
+  void Ambient(MaterialInputs material, inout AmbientContext ambient) {
+    float roughness = material.roughness;
+    ambient.irradiance *= material_params.studio;
+    ambient.radiance = StudioReflection(material.normal, roughness) *
+                       material_params.studio;
+    float facing =
+        clamp(dot(material.normal, GetViewDirection()), 0.0, 1.0);
+    float open = material.occlusion;
+    ambient.specular_occlusion = clamp(
+        pow(facing + open, exp2(-16.0 * roughness - 1.0)) - 1.0 + open,
+        0.0, 1.0);
+  }
+
+  highp vec4 Composite(MaterialInputs material, LightingResult lit) {
+    highp vec3 color =
+        lit.indirect_diffuse + lit.indirect_specular + lit.emissive;
+    if (material_params.coat > 0.0) {
+      vec3 normal = GetWorldNormal();
+      float facing = clamp(dot(normal, GetViewDirection()), 0.0, 1.0);
+      float roughness = max(material_params.coat_roughness, 0.0525);
+      vec2 split =
+          texture(brdf_lut, DfgLutUv(vec2(min(facing, 0.99), roughness))).rg;
+      float through = mix(0.04, 1.0, pow(1.0 - facing, 5.0));
+      color = color * (1.0 - material_params.coat * through) +
+              material_params.coat * (0.04 * split.x + split.y) *
+                  StudioReflection(normal, roughness);
+    }
+    color = material_params.plain > 0.5 ? clamp(color, 0.0, 1.0)
+                                        : ScooterTone(color);
+    if (material_params.layered > 0.5) color = ScooterEncode(color);
+    highp float along =
+        dot(GetWorldPosition(), normalize(vec3(0.35, 1.0, 0.0)));
+    float alpha = material_params.opacity *
+        (1.0 - smoothstep(material_params.wipe.x - material_params.wipe.y,
+                          material_params.wipe.x + material_params.wipe.y,
+                          along));
+    return vec4(color * alpha, alpha);
+  }
+}

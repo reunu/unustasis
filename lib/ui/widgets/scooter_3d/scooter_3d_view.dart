@@ -2,22 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
 import 'scooter_3d_engine.dart';
+import 'scooter_3d_look.dart';
+import 'scooter_3d_motion.dart';
 
-/// Shows the 3D scooter and keeps it up to date with [scene].
+/// Shows the 3D scooter and keeps it up to date with [look].
 class Scooter3DView extends StatefulWidget {
   const Scooter3DView({
-    required this.scene,
+    required this.look,
     required this.onFailed,
     this.interactive = false,
     this.placeholder,
     super.key,
   });
 
-  /// JSON-compatible description of the scooter, see `update()` in viewer.js.
-  final Map<String, Object?> scene;
+  final Scooter3DLook look;
 
   /// Called once if the 3D view cannot be shown on this device.
   final VoidCallback onFailed;
@@ -29,7 +29,7 @@ class Scooter3DView extends StatefulWidget {
   /// will look like then, or the change between them shows.
   final Widget? placeholder;
 
-  /// How long an entrance (`arrive` in the scene) waits for the model before it
+  /// How long an entrance ([Scooter3DLook.arrive]) waits for the model before it
   /// is given up on, and [placeholder] shows the scooter already arrived.
   static const patience = Duration(milliseconds: 1500);
 
@@ -45,22 +45,22 @@ class _Scooter3DViewState extends State<Scooter3DView> implements Scooter3DHost 
   bool _reported = false;
 
   Timer? _waiting;
-  bool _late = false; // too late for the entrance
-
-  bool get _entrance => widget.scene['arrive'] == true;
 
   @override
-  Map<String, Object?> get scene => _late ? {...widget.scene, 'arrive': false, 'arrived': true} : widget.scene;
+  bool arrived = false; // too late for the entrance
+
+  @override
+  Scooter3DLook get look => widget.look;
 
   @override
   void initState() {
     super.initState();
     _engine = Scooter3DEngine.attach(this);
     if (_engine.failed) engineFailed();
-    if (_entrance && widget.placeholder != null && !_engine.ready) {
+    if (look.arrive && widget.placeholder != null && !_engine.ready) {
       _waiting = Timer(Scooter3DView.patience, () {
         if (_engine.ready) return;
-        setState(() => _late = true);
+        setState(() => arrived = true);
       });
     }
   }
@@ -98,30 +98,24 @@ class _Scooter3DViewState extends State<Scooter3DView> implements Scooter3DHost 
   static const _raisePerPixel = 0.008;
 
   void _release([Velocity velocity = Velocity.zero]) => _engine.release(
-        Scooter3DView.returnDelay,
-        velocity.pixelsPerSecond.dx * _turnPerPixel,
-        velocity.pixelsPerSecond.dy * _raisePerPixel,
-      );
+    Scooter3DView.returnDelay,
+    velocity.pixelsPerSecond.dx * _turnPerPixel,
+    velocity.pixelsPerSecond.dy * _raisePerPixel,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final controller = _engine.controller;
-    final shown = controller != null && _engine.isShownBy(this);
+    final shown = _engine.isShownBy(this);
     final drawn = shown && _engine.drawn;
-    // Touches stay with Flutter, so the page never competes with the app's
-    // own gestures.
+    // The two cross-fade over the same time, so that they never add up.
+    const fade = Duration(milliseconds: Scooter3DMotion.revealMs);
     final view = IgnorePointer(
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (shown) WebViewWidget(controller: controller),
-          if (widget.placeholder != null && (!_entrance || _late))
-            AnimatedOpacity(
-              opacity: drawn ? 0 : 1,
-              // In step with the page revealing the scooter underneath.
-              duration: drawn ? const Duration(milliseconds: 200) : Duration.zero,
-              child: widget.placeholder,
-            ),
+          if (shown) AnimatedOpacity(opacity: drawn ? 1 : 0, duration: fade, child: _engine.build(context)),
+          if (widget.placeholder != null && (!look.arrive || arrived))
+            AnimatedOpacity(opacity: drawn ? 0 : 1, duration: drawn ? fade : Duration.zero, child: widget.placeholder),
         ],
       ),
     );
@@ -139,8 +133,8 @@ class _Scooter3DViewState extends State<Scooter3DView> implements Scooter3DHost 
           () => _TurnGestureRecognizer(debugOwner: this),
           (recognizer) => recognizer
             ..gestureSettings = DeviceGestureSettings(touchSlop: slop * 0.4)
-            ..onUpdate =
-                ((details) => _engine.drag(details.delta.dx * _turnPerPixel, details.delta.dy * _raisePerPixel))
+            ..onUpdate = ((details) =>
+                _engine.drag(details.delta.dx * _turnPerPixel, details.delta.dy * _raisePerPixel))
             ..onEnd = ((details) => _release(details.velocity))
             ..onCancel = _release,
         ),

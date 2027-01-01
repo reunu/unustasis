@@ -1,7 +1,0 @@
-{
-  "name": "scooter-viewer",
-  "private": true,
-  "description": "Source of assets/scooter_3d/viewer.js",
-  "scripts": { "build": "./build.sh" },
-  "devDependencies": { "esbuild": "0.28.0", "three": "0.169.0" }
-}
