@@ -3,6 +3,7 @@ import 'package:flutter_i18n/flutter_i18n.dart';
 
 import '../../domain/scooter_colors.dart';
 import '../../domain/scooter_state.dart';
+import '../widgets/color_mixer.dart';
 import '../widgets/scooter_3d/scooter_3d_visual.dart';
 import '../widgets/scooter_color_swatch.dart';
 
@@ -90,7 +91,7 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
                             runSpacing: 12,
                             children: [for (final color in _colors) _preset(scooterColors[color]!), _custom()],
                           ),
-                          if (mixing != null) _mixer(mixing),
+                          if (mixing != null) _mixer(mixing, space.maxHeight * 0.18),
                         ],
                       ),
                     ),
@@ -156,8 +157,7 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
     ),
   );
 
-  Widget _mixer(ScooterPaint paint) {
-    final rgb = paint.color.toARGB32();
+  Widget _mixer(ScooterPaint paint, double fieldHeight) {
     return Column(
       children: [
         const SizedBox(height: 16),
@@ -178,23 +178,12 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
             ),
           ],
         ),
-        for (final (name, color, shift) in const [('R', Colors.red, 16), ('G', Colors.green, 8), ('B', Colors.blue, 0)])
-          Row(
-            children: [
-              SizedBox(width: 16, child: Text(name)),
-              Expanded(
-                child: Slider(
-                  value: (rgb >> shift & 0xFF).toDouble(),
-                  max: 255,
-                  activeColor: color,
-                  semanticFormatterCallback: (value) => '$name ${value.round()}',
-                  onChanged: (value) =>
-                      _mix(ScooterPaint(Color(rgb & ~(0xFF << shift) | value.round() << shift), glossy: paint.glossy)),
-                ),
-              ),
-              SizedBox(width: 32, child: Text('${rgb >> shift & 0xFF}', textAlign: TextAlign.end)),
-            ],
-          ),
+        const SizedBox(height: 8),
+        ColorMixer(
+          initialColor: paint.color,
+          fieldHeight: fieldHeight,
+          onChanged: (color) => _mix(ScooterPaint(color, glossy: _selected.paint!.glossy)),
+        ),
       ],
     );
   }
