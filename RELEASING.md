@@ -2,7 +2,7 @@
 
 `ci.yaml` runs Flutter analysis and tests on every push and pull request. A push to `main` builds a signed APK/AAB, publishes the AAB to Google Play internal testing, and creates a GitHub nightly prerelease. `testbuild.yaml` produces a signed APK on demand. `release.yaml` builds from a version tag or manual dispatch: prerelease tags target Play's `alpha` track; stable tags stage a **production draft** that must be rolled out manually in Play Console. `release.yaml` also uploads an iOS build to TestFlight; nightlies do not. The iOS job runs on the self-hosted Mac `gladius` (label `gladius-ios`, Xcode 26.3), because GitHub's hosted macOS arm64 runners did not pick up jobs. It imports the certificate into a temporary keychain and removes it afterwards. Tagged prereleases also request external TestFlight testing.
 
-The Android package and iOS bundle ID are `de.freal.unustasis`. Builds use Flutter 3.41.9 and a seconds-since-2020 build number (greater than the app's existing `+N` codes); do not reuse a version code from a previous store upload.
+The Android package and iOS bundle ID are `de.freal.unustasis`. Builds use Flutter 3.50.4 and a seconds-since-2020 build number (greater than the app's existing `+N` codes); do not reuse a version code from a previous store upload.
 
 ## Google Play
 
