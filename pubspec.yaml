@@ -23,7 +23,7 @@ version: 2.0.11+59
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
-  flutter: 3.41.9
+  flutter: 3.50.4
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -82,9 +82,9 @@ dependencies:
   flutter_svg: ^2.0.17
   share_plus: ^12.0.2
   gal: ^3.0.1
-  # Hosts the 3D scooter (assets/scooter_3d).
-  webview_flutter: ^4.14.1
-  webview_flutter_android: ^4.12.0
+  # Renders the 3D scooter (assets/scooter_3d).
+  flutter_scene: ^0.25.2
+  vector_math: any
   video_player: ^2.11.1
 
 dev_dependencies:
@@ -142,6 +142,21 @@ flutter:
     - assets/fonts/KodeMono-OFL.txt
     - assets/fonts/Abel-OFL.txt
     - assets/icons/
+    - flutter_scene_generated/
+    - path: flutter_scene_generated/metal_ios/
+      platforms:
+        - ios
+    - path: flutter_scene_generated/metal_desktop/
+      platforms:
+        - macos
+    - path: flutter_scene_generated/opengl_es_vulkan/
+      platforms:
+        - android
+        - linux
+        - windows
+    - path: flutter_scene_generated/opengl_es/
+      platforms:
+        - web
 
   fonts:
     - family: icomoon
