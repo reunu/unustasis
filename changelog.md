@@ -1,10 +1,8 @@
-## Stasis for unu 2.0.11
+## Stasis for unu 2.1.0-beta.1
 
-- Offer firmware updates to Librescoot 1.4.3 and newer, which moved to a new update feed.
-- Show the Bluetooth firmware update option on Librescoot 1.4 releases that report a codename after the version.
-- Recognize Librescoot scooters whose Bluetooth firmware does not say so, so the navigation and Librescoot buttons show again.
-- Count rides from all your scooters in the year in review, with a page showing how your unlocks split between them.
-- Open the year in review from the home screen.
-- Show the current Librescoot boot animation in the year in review.
+- See your scooter as a live 3D model on the home screen and while adding a scooter. It rests on its stand when parked, sits upright with the headlight on when ready to drive, turns its handlebar in when that is locked, and shows the batteries when the seat is open. Drag it to look at it from all sides.
+- Show the green scooter in its real color, Pine Green.
+- Find lock and unlock, wake and hibernate, and both kinds of restart next to each other in the scooter controls.
+- Set the scooter's clock under Updates & Service in the settings.
 
 Available features depend on the scooter hardware and installed firmware.
