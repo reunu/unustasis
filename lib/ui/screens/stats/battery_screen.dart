@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 
 import 'package:unustasis/domain/scooter_battery.dart';
 import 'package:unustasis/ui/screens/battery_tracker_screen.dart';
+import 'package:unustasis/ui/theme/app_theme.dart';
 import 'package:unustasis/ui/widgets/wide_layout.dart';
 import 'package:unustasis/scooter_service.dart';
 
@@ -105,7 +106,7 @@ class _BatteryScreenState extends State<BatteryScreen> {
                               value: secondarySoc / 100,
                               borderRadius: BorderRadius.circular(16.0),
                               minHeight: 24,
-                              backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+                              backgroundColor: Theme.of(context).colorScheme.batteryTrack,
                               color: dataIsOld
                                   ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4)
                                   : secondarySoc <= 15
@@ -119,7 +120,7 @@ class _BatteryScreenState extends State<BatteryScreen> {
                             value: primarySoc / 100,
                             borderRadius: BorderRadius.circular(16.0),
                             minHeight: 24,
-                            backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+                            backgroundColor: Theme.of(context).colorScheme.batteryTrack,
                             color: dataIsOld
                                 ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4)
                                 : primarySoc <= 15

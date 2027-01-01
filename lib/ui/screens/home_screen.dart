@@ -34,6 +34,7 @@ import 'package:unustasis/ui/screens/stats/scooter_screen.dart';
 import 'package:unustasis/ui/screens/stats/settings_screen.dart';
 import 'package:unustasis/ui/screens/stats/support_screen.dart';
 import 'package:unustasis/ui/sheets/control_sheet.dart';
+import 'package:unustasis/ui/theme/app_theme.dart';
 import 'package:unustasis/ui/widgets/snowfall.dart';
 import 'package:unustasis/ui/widgets/clouds.dart';
 import 'package:unustasis/ui/widgets/grassscape.dart';
@@ -843,7 +844,7 @@ class BatteryBars extends StatelessWidget {
           SizedBox(
             width: compact ? 40 : MediaQuery.of(context).size.width / 6,
             child: LinearProgressIndicator(
-              backgroundColor: Colors.black26,
+              backgroundColor: Theme.of(context).colorScheme.batteryTrack,
               minHeight: compact ? 6 : 8,
               borderRadius: BorderRadius.circular(8),
               value: primarySOC! / 100.0,
@@ -867,7 +868,7 @@ class BatteryBars extends StatelessWidget {
           SizedBox(
             width: compact ? 40 : MediaQuery.of(context).size.width / 6,
             child: LinearProgressIndicator(
-              backgroundColor: Colors.black26,
+              backgroundColor: Theme.of(context).colorScheme.batteryTrack,
               minHeight: compact ? 6 : 8,
               borderRadius: BorderRadius.circular(8),
               value: secondarySOC! / 100.0,

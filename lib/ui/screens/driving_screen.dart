@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
 import '../../scooter_service.dart';
+import '../theme/app_theme.dart';
 
 class DrivingScreen extends StatefulWidget {
   const DrivingScreen({super.key});
@@ -130,7 +131,7 @@ class _DrivingScreenState extends State<DrivingScreen> {
                       width: 150,
                       child: LinearProgressIndicator(
                         value: (primarySOC ?? 0) / 100,
-                        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+                        backgroundColor: Theme.of(context).colorScheme.batteryTrack,
                         color: Theme.of(context).colorScheme.primary,
                         minHeight: 16,
                         borderRadius: BorderRadius.circular(8),
@@ -153,7 +154,7 @@ class _DrivingScreenState extends State<DrivingScreen> {
                       width: 150,
                       child: LinearProgressIndicator(
                         value: (secondarySOC ?? 0) / 100,
-                        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+                        backgroundColor: Theme.of(context).colorScheme.batteryTrack,
                         color: Theme.of(context).colorScheme.primary,
                         minHeight: 16,
                         borderRadius: BorderRadius.circular(8),

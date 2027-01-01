@@ -49,6 +49,11 @@ ThemeData unustasisDarkTheme() => ThemeData(
       ),
     );
 
+extension BatteryBarColors on ColorScheme {
+  /// The part of a battery bar that is empty, in the open as well as on a card.
+  Color get batteryTrack => onSurface.withValues(alpha: 0.2);
+}
+
 MaterialColor createMaterialColor(Color color) {
   List strengths = <double>[.05];
   Map<int, Color> swatch = {};
