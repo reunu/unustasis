@@ -102,8 +102,9 @@ class ActionSettings {
   /// RSSI is still polled, so the distance reading stays live.
   final bool autoUnlockPaused;
 
-  /// More than one scooter with auto-unlock enabled is in range, so proximity
-  /// no longer identifies which scooter the user walked up to.
+  /// More than one scooter with auto-unlock enabled may be in range, or no
+  /// scan has said otherwise yet, so proximity does not identify which scooter
+  /// the user walked up to.
   final bool autoUnlockAmbiguous;
 }
 

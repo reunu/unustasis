@@ -862,6 +862,25 @@ void main() {
     });
   });
 
+  test('the keyless countdown re-checks ambiguity when it fires', () {
+    fakeAsync((time) {
+      final h = Harness(time);
+      h.settings = const ActionSettings(autoUnlock: true, optionalAuth: true);
+      h.standby();
+      h.actions.startPolling();
+      time.elapse(const Duration(seconds: 3));
+      h.device.rssi.last.complete(-20);
+      time.flushMicrotasks();
+      // A scan finishing mid-countdown finds a second auto-unlock scooter.
+      h.settings = const ActionSettings(
+          autoUnlock: true, optionalAuth: true, autoUnlockAmbiguous: true);
+      time.elapse(keylessApproachCountdown);
+      time.flushMicrotasks();
+      expect(h.effects.events, isEmpty);
+      h.dispose();
+    });
+  });
+
   test('silencing the alarm disarms it rather than stopping the siren',
       () async {
     final time = FakeAsync();
@@ -1231,15 +1250,15 @@ void main() {
       h.dispose();
     });
   });
-  test(
-      'aggregate transition cooldown and overlapping expiry preserve legacy timing',
-      () {
+  test('an overlapping cooldown extends to a full period from its start', () {
     fakeAsync((time) {
       final h = Harness(time);
       h.actions.aggregateTransition(ScooterState.parked, ScooterState.standby);
       expect(h.actions.coolingDown, true);
       time.elapse(const Duration(seconds: 30));
       h.actions.autoUnlockCooldown();
+      time.elapse(const Duration(seconds: 30));
+      expect(h.actions.coolingDown, true);
       time.elapse(const Duration(seconds: 30));
       expect(h.actions.coolingDown, false);
       h.dispose();

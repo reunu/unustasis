@@ -100,8 +100,9 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
   bool get autoUnlockCoolingDown => actions.coolingDown;
 
   /// In-range scooters with auto-unlock enabled, the connected one included.
-  /// Refreshed from a throttled scan on the keyless poll cycle.
-  int _autoUnlockScootersInRange = 0;
+  /// Refreshed from a throttled scan on the keyless poll cycle; null until a
+  /// scan has answered, which counts as ambiguous.
+  int? _autoUnlockScootersInRange;
   Set<String> _scootersInRange = const {};
   bool _scooterPresenceKnown = false;
   String? _autoConnectPriorityId;
@@ -196,7 +197,7 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
             autoUnlockPaused: keylessPaused,
             autoUnlockThreshold: settings.autoUnlockThreshold,
             optionalAuth: settings.optionalAuth,
-            autoUnlockAmbiguous: _autoUnlockScootersInRange > 1),
+            autoUnlockAmbiguous: _autoUnlockAmbiguous),
         location: () => lastLocation == null ? null : ActionLocation(lastLocation!.latitude, lastLocation!.longitude),
         effects: _ServiceActionEffects(this));
     final navigationPreferences = SharedPreferencesAsync();
@@ -728,11 +729,18 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
   bool get openSeatOnUnlock => settings.openSeatOnUnlock;
   bool get hazardLocking => settings.hazardLocking;
 
+  bool get _autoUnlockAmbiguous {
+    final count = _autoUnlockScootersInRange;
+    return count == null || count > 1;
+  }
+
   /// Refuse proximity unlocking when multiple saved scooters are in range.
   /// Best effort: a failed scan leaves the previous answer in place.
   Future<void> refreshAutoUnlockAmbiguity({bool force = false}) async {
     if (!settings.autoUnlock) {
-      _autoUnlockScootersInRange = 0;
+      // Re-enabling must wait for a fresh scan rather than reuse this answer.
+      _autoUnlockScootersInRange = null;
+      _autoUnlockAmbiguityCheckedAt = null;
       return;
     }
     final checkedAt = _autoUnlockAmbiguityCheckedAt;
@@ -745,16 +753,18 @@ class ScooterService with ChangeNotifier, WidgetsBindingObserver {
     _ambiguityScanRunning = true;
     try {
       final watching = savedScooters.keys.toList();
-      final inRange = await scanner.idsInRange(watching);
+      // A single saved scooter cannot be mistaken for another one.
+      final inRange = watching.length < 2 ? watching.toSet() : await scanner.idsInRange(watching);
       final connected = currentScooterId;
       // The scooter we are connected to is in range by definition, and it does
       // not advertise while connected, so the scan cannot see it.
       final int connectedIncluded =
           connected != null && watching.contains(connected) && !inRange.contains(connected) ? 1 : 0;
-      _autoUnlockScootersInRange = inRange.length + connectedIncluded;
+      final count = inRange.length + connectedIncluded;
+      _autoUnlockScootersInRange = count;
       _autoUnlockAmbiguityCheckedAt = DateTime.now();
-      if (_autoUnlockScootersInRange > 1) {
-        log.warning("$_autoUnlockScootersInRange scooters in range have auto-unlock on; "
+      if (count > 1) {
+        log.warning("$count scooters in range have auto-unlock on; "
             "proximity will not unlock");
       }
     } catch (e, stack) {
@@ -1160,8 +1170,8 @@ class _ServiceActionEffects implements ScooterActionEffects {
   void autoUnlockPendingChanged(bool pending) => service._keylessPendingChanged(pending);
 
   @override
-  void autoUnlockRefused() =>
-      service.log.info("More than one scooter in range has auto-unlock on, so proximity did not unlock");
+  void autoUnlockRefused() => service.log.info(
+      "Another scooter with auto-unlock may be in range, or no scan has finished yet, so proximity did not unlock");
   @override
   void failed(Object error, StackTrace stack) => service.log.warning('Action effect failed', error, stack);
 }

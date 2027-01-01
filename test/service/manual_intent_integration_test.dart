@@ -93,6 +93,44 @@ class _Bluetooth extends Fake implements FlutterBluePlusMockable {
   }
 }
 
+class _ScanningBluetooth extends _Bluetooth {
+  _ScanningBluetooth(this.advertising);
+  final List<BluetoothDevice> advertising;
+  final results = StreamController<List<ScanResult>>.broadcast();
+  int starts = 0;
+
+  @override
+  Stream<List<ScanResult>> get onScanResults => results.stream;
+
+  @override
+  Future<void> startScan({
+    List<Guid> withServices = const [],
+    List<String> withRemoteIds = const [],
+    List<String> withNames = const [],
+    List<String> withKeywords = const [],
+    List<MsdFilter> withMsd = const [],
+    List<ServiceDataFilter> withServiceData = const [],
+    Duration? timeout,
+    Duration? removeIfGone,
+    bool continuousUpdates = false,
+    int continuousDivisor = 1,
+    bool oneByOne = false,
+    AndroidScanMode androidScanMode = AndroidScanMode.lowLatency,
+    bool androidUsesFineLocation = false,
+    bool androidCheckLocationServices = true,
+  }) async {
+    starts++;
+    platformScanning = true;
+    results.add([for (final device in advertising) _ScanResult(device)]);
+  }
+}
+
+class _ScanResult extends Fake implements ScanResult {
+  _ScanResult(this.device);
+  @override
+  final BluetoothDevice device;
+}
+
 // Wrappers for the same remote ID share the underlying physical link.
 class _Transport {
   bool linked = false;
@@ -581,7 +619,7 @@ void main() {
       SharedPreferencesAsyncPlatform.instance = preferences;
       final a = _Device('A')..connection.complete()..rssiValue = -50;
       final repo = _Repository(state: 'stand-by')..discovery.complete();
-      final service = _Service(_Bluetooth(), _Storage(), {'A': a}, [], repo, [],
+      final service = _Service(_Bluetooth(), _Storage()..scooters.remove('B'), {'A': a}, [], repo, [],
           initializeRuntime: true, background: backgroundMode);
       await service.runtimeReady;
       await service.connectToScooterId('A');
@@ -596,6 +634,35 @@ void main() {
     });
   }
 
+  for (final secondInRange in [false, true]) {
+    testWidgets('keyless with two saved scooters ${secondInRange ? 'refuses when both are' : 'waits until one is ruled out'} in range',
+        (tester) async {
+      final preferences = _RuntimePreferences()
+        ..values['autoUnlock'] = true
+        ..values['biometrics'] = false;
+      SharedPreferencesAsyncPlatform.instance = preferences;
+      final a = _Device('A')
+        ..connection.complete()
+        ..rssiValue = -50;
+      final repo = _Repository(state: 'stand-by')..discovery.complete();
+      final blue = _ScanningBluetooth([if (secondInRange) _Device('B')]);
+      final service = _Service(blue, _Storage(), {'A': a}, [], repo, [], initializeRuntime: true, background: false);
+      await service.runtimeReady;
+      await service.connectToScooterId('A');
+      await tester.pump(const Duration(seconds: 3));
+      expect(a.rssiReads, greaterThan(0));
+      expect(blue.starts, 1);
+      expect(service.keylessPendingSince, isNull, reason: 'B has not been ruled out yet');
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect((repo.commandCharacteristic as _Characteristic).writes,
+          secondInRange ? isEmpty : ['scooter:state unlock']);
+      service.dispose();
+      await tester.pump(const Duration(seconds: 6));
+    });
+  }
+
   testWidgets('enabling background scan restores automatic policy without rewriting preference', (tester) async {
     final preferences = _RuntimePreferences()
       ..values['autoUnlock'] = true
@@ -603,7 +670,7 @@ void main() {
     SharedPreferencesAsyncPlatform.instance = preferences;
     final a = _Device('A')..connection.complete()..rssiValue = -50;
     final repo = _Repository(state: 'stand-by')..discovery.complete();
-    final service = _Service(_Bluetooth(), _Storage(), {'A': a}, [], repo, [],
+    final service = _Service(_Bluetooth(), _Storage()..scooters.remove('B'), {'A': a}, [], repo, [],
         initializeRuntime: true, allowAutomaticActions: false);
     await service.runtimeReady;
     await service.connectToScooterId('A');
