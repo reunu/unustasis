@@ -13,6 +13,7 @@ import 'package:unustasis/ui/screens/home_screen.dart';
 import 'package:unustasis/infrastructure/utils.dart';
 import 'package:unustasis/ui/screens/onboarding_screen.dart';
 import 'package:unustasis/domain/saved_scooter.dart';
+import 'package:unustasis/domain/scooter_colors.dart';
 import 'package:unustasis/domain/scooter_state.dart';
 import 'package:unustasis/geo_helper.dart';
 import 'package:unustasis/scooter_service.dart';
@@ -35,23 +36,14 @@ class ScooterScreen extends StatefulWidget {
 
 class _ScooterScreenState extends State<ScooterScreen> {
   bool _isListView = false;
-  int color = 1;
   String? nameCache;
   TextEditingController nameController = TextEditingController();
   FocusNode nameFocusNode = FocusNode();
   Timer? _odometerRefreshTimer;
 
-  void setupInitialColor() async {
-    int initialColor = await SharedPreferencesAsync().getInt("color") ?? 1;
-    setState(() {
-      color = initialColor;
-    });
-  }
-
   @override
   void initState() {
     super.initState();
-    setupInitialColor();
     _loadViewMode();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshOdometer();
@@ -236,12 +228,8 @@ class SavedScooterCard extends StatelessWidget {
     this.onNavigateBack,
   });
 
-  void setColor(int newColor, BuildContext context) async {
-    savedScooter.color = newColor;
-    SharedPreferencesAsync prefs = SharedPreferencesAsync();
-    await prefs.setInt("color", newColor);
-    if (context.mounted) context.read<ScooterService>().scooterColor = newColor;
-  }
+  void setColor(ScooterColorSelection newColor, BuildContext context) =>
+      context.read<ScooterService>().paintSavedScooter(savedScooter.id, newColor);
 
   Future<void> _connect(BuildContext context) async {
     try {
@@ -290,7 +278,7 @@ class SavedScooterCard extends StatelessWidget {
                   onTap: connected ? null : () => _connect(context),
                   onLongPress: () async {
                     HapticFeedback.mediumImpact();
-                    int? newColor = await showColorDialog(savedScooter.color, savedScooter.name, context);
+                    final newColor = await showColorDialog(savedScooter.colorSelection, savedScooter.name, context);
                     if (newColor != null && context.mounted) {
                       setColor(newColor, context);
                       rebuild();
@@ -303,7 +291,7 @@ class SavedScooterCard extends StatelessWidget {
                   child: SizedBox(
                     width: double.infinity,
                     height: 160,
-                    child: ScooterPicture(forceHover ? 9 : savedScooter.color),
+                    child: ScooterPicture(forceHover ? const ScooterColorSelection(9) : savedScooter.colorSelection),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -724,7 +712,7 @@ class SavedScooterListItem extends StatelessWidget {
             GestureDetector(
               onLongPress: () async {
                 HapticFeedback.mediumImpact();
-                int? newColor = await showColorDialog(savedScooter.color, savedScooter.name, context);
+                final newColor = await showColorDialog(savedScooter.colorSelection, savedScooter.name, context);
                 if (newColor != null && context.mounted) {
                   setColor(newColor, context);
                   rebuild();
@@ -735,7 +723,7 @@ class SavedScooterListItem extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    ScooterPicture(savedScooter.color),
+                    ScooterPicture(savedScooter.colorSelection),
                     // Green circle indicator for connected scooter
                     if (connected)
                       Positioned(
@@ -907,12 +895,8 @@ class SavedScooterListItem extends StatelessWidget {
     );
   }
 
-  void setColor(int newColor, BuildContext context) async {
-    savedScooter.color = newColor;
-    SharedPreferencesAsync prefs = SharedPreferencesAsync();
-    await prefs.setInt("color", newColor);
-    if (context.mounted) context.read<ScooterService>().scooterColor = newColor;
-  }
+  void setColor(ScooterColorSelection newColor, BuildContext context) =>
+      context.read<ScooterService>().paintSavedScooter(savedScooter.id, newColor);
 
   Future<String?> showRenameDialog(String initialValue, BuildContext context) {
     return showDialog<String>(

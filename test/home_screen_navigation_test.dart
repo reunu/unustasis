@@ -27,6 +27,8 @@ class _NavigationService extends ChangeNotifier implements ScooterService {
   @override
   final vehicle = VehicleStatus();
   @override
+  Map<String, SavedScooter> savedScooters = {};
+  @override
   final battery = BatteryState();
   @override
   Stream<core.HandlebarWarning> get actionWarnings => const Stream.empty();

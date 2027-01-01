@@ -93,8 +93,5 @@ class Scooter3DLook {
   /// Whether it is the scooter without wheels.
   bool get hovers => customPaint == null && paint == 'hover';
 
-  bool paintedLike(Scooter3DLook other) =>
-      paint == other.paint &&
-      customPaint?.hex == other.customPaint?.hex &&
-      customPaint?.glossy == other.customPaint?.glossy;
+  bool paintedLike(Scooter3DLook other) => paint == other.paint && customPaint == other.customPaint;
 }

@@ -8,6 +8,7 @@ import 'package:scooter_core/scooter_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'nav_destination.dart';
+import 'scooter_colors.dart';
 
 DateTime? _dateTimeFromMicros(Object? value) => value is int ? DateTime.fromMicrosecondsSinceEpoch(value) : null;
 
@@ -308,6 +309,13 @@ class SavedScooter implements SavedScooterRecord {
   String? get customColor => _customColor;
   bool get customColorMatte => _customColorMatte;
   bool get hasCustomColor => _customColor != null;
+
+  /// The custom color, null where it wears [color].
+  ScooterPaint? get paint => switch (_customColor) {
+        final hex? => ScooterPaint.fromHex(hex, glossy: !_customColorMatte),
+        null => null,
+      };
+  ScooterColorSelection get colorSelection => ScooterColorSelection(_color, paint);
   @override
   DateTime get lastPing => _lastPing;
   @override

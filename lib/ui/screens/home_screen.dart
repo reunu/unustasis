@@ -452,10 +452,13 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             Expanded(
                               child: Scooter3DVisual(
-                                color: context.select<ScooterService, int?>(
-                                      (service) => service.identity.color,
-                                    ) ??
-                                    1,
+                                color: context.select(
+                                  (ScooterService service) =>
+                                      service.savedScooters[service.selectedScooterId]?.color ?? service.identity.color,
+                                ),
+                                paint: context.select(
+                                  (ScooterService service) => service.savedScooters[service.selectedScooterId]?.paint,
+                                ),
                                 state: context.select(
                                   (ScooterService service) => service.state,
                                 ),

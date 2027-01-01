@@ -15,6 +15,7 @@ import 'package:appcheck/appcheck.dart';
 import 'package:unustasis/domain/scooter_candidate.dart';
 import 'package:unustasis/domain/scooter_colors.dart';
 import 'package:unustasis/ui/theme/theme_helper.dart';
+import 'package:unustasis/ui/dialogs/color_picker_dialog.dart';
 import 'package:unustasis/ui/widgets/scooter_picker.dart';
 import 'package:unustasis/ui/widgets/primary_button.dart';
 import 'package:unustasis/ui/screens/home_screen.dart';
@@ -48,7 +49,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
   bool? _scanNeedsLocation;
   late AnimationController _scanningController;
   late AnimationController _pairingController;
-  int _pendingColor = 0;
+  ScooterColorSelection _pendingColor = const ScooterColorSelection(0);
   late TextEditingController _nameController;
   // Step 0: Welcome
   // Step 1: Explain visibility
@@ -518,7 +519,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
           padding: EdgeInsets.only(top: step == 6 ? 40 : 0),
           child: Scooter3DVisual(
             key: const ValueKey('onboarding-reveal'),
-            color: step == 6 ? _pendingColor : null,
+            color: step == 6 ? _pendingColor.color : null,
+            paint: step == 6 ? _pendingColor.paint : null,
             state: ScooterState.ready,
             scanning: false,
             blinkerLeft: false,
@@ -539,12 +541,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
   }
 
   Widget _colorButton({
-    int color = 0,
-    Function()? onTap,
-    bool selected = false,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+    required bool selected,
+    Widget? child,
   }) {
     return Semantics(
-      label: scooterColors[color]!.simpleName,
+      label: label,
       child: GestureDetector(
         onTap: onTap,
         child: Container(
@@ -559,10 +563,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: scooterColors[color]!.displayColor,
+              color: color,
               shape: BoxShape.circle,
               border: Border.all(color: Colors.grey.shade500, width: 1),
             ),
+            child: child,
           ),
         ),
       ),
@@ -570,6 +575,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
   }
 
   List<Widget> _personalizationStep() {
+    final colors = Theme.of(context).colorScheme;
+    final paint = _pendingColor.paint?.color;
     return [
       Text(
         FlutterI18n.translate(context, "onboarding_step6_heading"),
@@ -583,25 +590,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
         textAlign: TextAlign.center,
       ),
       const SizedBox(height: 24),
-      SizedBox(
-          height: 48,
-          child: ListView.separated(
-            shrinkWrap: true,
-            scrollDirection: Axis.horizontal,
-            itemCount: 7,
-            itemBuilder: (context, index) {
-              return _colorButton(
-                color: index,
-                selected: _pendingColor == index,
-                onTap: () {
-                  setState(() {
-                    _pendingColor = index;
-                  });
+      // All of them in sight, however narrow the screen
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          children: [
+            for (final color in scooterColors.values.take(7))
+              _colorButton(
+                label: color.simpleName,
+                color: color.displayColor,
+                selected: paint == null && _pendingColor.color == color.value,
+                onTap: () => setState(() => _pendingColor = ScooterColorSelection(color.value)),
+              ),
+            _colorButton(
+              label: FlutterI18n.translate(context, "color_custom"),
+              color: paint ?? colors.surfaceContainer,
+              selected: paint != null,
+              onTap: () async {
+                final color = await showColorDialog(_pendingColor, _nameController.text, context);
+                if (color != null && mounted) setState(() => _pendingColor = color);
+              },
+              child: Icon(
+                Icons.tune,
+                size: 20,
+                color: switch (ThemeData.estimateBrightnessForColor(paint ?? colors.surfaceContainer)) {
+                  Brightness.dark => Colors.white,
+                  Brightness.light => Colors.black,
                 },
-              );
-            },
-            separatorBuilder: (context, index) => const SizedBox(width: 16),
-          )),
+              ),
+            ),
+          ],
+        ),
+      ),
       SizedBox(height: 32),
       TextField(
         controller: _nameController,
@@ -622,7 +642,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
           if (scooterId != null) {
             final name = _nameController.text.trim().isEmpty ? "Scooter Pro" : _nameController.text.trim();
             service.renameSavedScooter(id: scooterId, name: name);
-            service.recolorSavedScooter(id: scooterId, color: _pendingColor);
+            service.paintSavedScooter(scooterId, _pendingColor);
           }
           Navigator.of(context).pushReplacement(MaterialPageRoute(
             builder: (context) => const HomeScreen(),
