@@ -129,6 +129,9 @@ class SolidMaterial {
   /// The same surface again, to be lit and faded on its own.
   Future<SolidMaterial> copy() => of(_source!);
 
+  /// Makes it a paint, under a clear coat or matte.
+  void finish({required bool glossy}) => material.parameters.setFloat('finish', glossy ? 2 : 1);
+
   set opacity(double value) {
     if (value == _opacity) return;
     _opacity = value;

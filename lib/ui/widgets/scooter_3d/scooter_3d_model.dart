@@ -287,6 +287,13 @@ class Scooter3DModel {
         if (nodes[node.name]?['onlyInHover'] == true) part.node.visible = false;
       }
     }
+    for (final paints in [surfaces, sweeping]) {
+      for (final MapEntry(key: source, value: surface) in paints.entries) {
+        // Metallic paints and printed foils look as the file has them.
+        final plain = source.metallicFactor == 0 && source.baseColorTexture == null;
+        if (plain && source.name.startsWith('Body_Paint')) (await surface).finish(glossy: source.roughnessFactor < 0.2);
+      }
+    }
     for (final material in [for (final paint in sweeping.values) await paint]) {
       material.layered = true;
       material.material.renderOrder = 2.5;
@@ -640,10 +647,8 @@ class Scooter3DModel {
     for (final solid in [slot.surface, slot.sweeping]) {
       solid.material.parameters
         ..setVec3('color', _linear(paint) * _customLevel)
-        ..setFloat('roughness', paint.glossy ? 0.18 : 0.75)
-        ..setFloat('coat', paint.glossy ? 1 : 0)
-        ..setFloat('coat_roughness', 0.02)
         ..setFloat('plain', 1);
+      solid.finish(glossy: paint.glossy);
     }
   }
 
