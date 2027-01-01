@@ -129,13 +129,14 @@ class _Scooter3DViewState extends State<Scooter3DView> implements Scooter3DHost 
     if (!widget.interactive) return MetaData(behavior: HitTestBehavior.opaque, child: view);
 
     // Screens around the scooter listen for vertical swipes. A drag that starts
-    // on it has to be claimed a little sooner than they would claim it.
+    // on it has to be claimed a little sooner than they would claim it, except
+    // for a swipe up, which is theirs.
     final slop = MediaQuery.gestureSettingsOf(context).touchSlop ?? kTouchSlop;
     return RawGestureDetector(
       behavior: HitTestBehavior.opaque,
       gestures: {
-        PanGestureRecognizer: GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
-          () => PanGestureRecognizer(debugOwner: this),
+        _TurnGestureRecognizer: GestureRecognizerFactoryWithHandlers<_TurnGestureRecognizer>(
+          () => _TurnGestureRecognizer(debugOwner: this),
           (recognizer) => recognizer
             ..gestureSettings = DeviceGestureSettings(touchSlop: slop * 0.4)
             ..onUpdate =
@@ -147,4 +148,27 @@ class _Scooter3DViewState extends State<Scooter3DView> implements Scooter3DHost 
       child: view,
     );
   }
+}
+
+/// Recognizes drags in any direction but those that set out mostly upwards.
+class _TurnGestureRecognizer extends PanGestureRecognizer {
+  _TurnGestureRecognizer({super.debugOwner});
+
+  Offset _moved = Offset.zero;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _moved = Offset.zero;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) _moved += event.delta;
+    super.handleEvent(event);
+  }
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(PointerDeviceKind pointerDeviceKind, double? deviceTouchSlop) =>
+      -_moved.dy <= _moved.dx.abs() && super.hasSufficientGlobalDistanceToAccept(pointerDeviceKind, deviceTouchSlop);
 }
