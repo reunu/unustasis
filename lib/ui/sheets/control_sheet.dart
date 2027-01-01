@@ -7,6 +7,7 @@ import 'package:unustasis/domain/scooter_state.dart';
 import 'package:unustasis/ui/widgets/header.dart';
 import 'package:unustasis/ui/sheets/hibernate_sheet.dart';
 import 'package:unustasis/scooter_service.dart';
+import 'package:unustasis/ui/widgets/split_button.dart';
 
 enum BlinkerMode { left, right, hazard, off }
 
@@ -20,7 +21,6 @@ class ControlSheet extends StatefulWidget {
 class _ControlSheetState extends State<ControlSheet> with TickerProviderStateMixin {
   BlinkerMode _blinkerMode = BlinkerMode.off;
   bool _disconnectedHandled = false;
-  bool _isSendingTime = false;
 
   Future<bool> _confirmHardReboot(BuildContext context) async {
     return await showDialog<bool>(
@@ -45,6 +45,30 @@ class _ControlSheetState extends State<ControlSheet> with TickerProviderStateMix
           ),
         ) ??
         false;
+  }
+
+  Future<void> _hibernate(BuildContext context, {required bool withWakeTimer}) async {
+    final service = context.read<ScooterService>();
+    if (!withWakeTimer) {
+      try {
+        service.hibernate();
+        Navigator.of(context).pop();
+      } catch (e) {
+        Fluttertoast.showToast(msg: e.toString());
+      }
+      return;
+    }
+    final done = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => const HibernateSheet(),
+    );
+    if (!context.mounted) return;
+    // also close if the scooter disconnected while the sheet
+    // was open: the disconnect listener above will have
+    // popped the sheet instead of this control sheet
+    if (done == true || !service.connected) Navigator.of(context).pop();
   }
 
   @override
@@ -127,235 +151,109 @@ class _ControlSheetState extends State<ControlSheet> with TickerProviderStateMix
             },
           ),
           Center(child: Header(FlutterI18n.translate(context, "controls_state_title"))),
-          Row(
-            children: [
-              Expanded(
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.onSurface,
-                    foregroundColor: Theme.of(context).colorScheme.surface,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                  onPressed: () {
-                    try {
-                      context.read<ScooterService>().unlock();
-                    } catch (e) {
-                      Fluttertoast.showToast(msg: e.toString());
-                    }
-                  },
-                  label: Text(FlutterI18n.translate(context, "controls_unlock")),
-                  icon: const Icon(Icons.lock_open_outlined),
-                ),
+          SplitButton(
+            actions: [
+              SplitButtonAction(
+                icon: Icons.lock_open_outlined,
+                label: FlutterI18n.translate(context, "controls_unlock"),
+                onPressed: () {
+                  try {
+                    context.read<ScooterService>().unlock();
+                  } catch (e) {
+                    Fluttertoast.showToast(msg: e.toString());
+                  }
+                },
               ),
-              SizedBox(width: 16),
-              Expanded(
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.onSurface,
-                    foregroundColor: Theme.of(context).colorScheme.surface,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                  onPressed: () {
-                    try {
-                      context.read<ScooterService>().lock();
-                    } catch (e) {
-                      Fluttertoast.showToast(msg: e.toString());
-                    }
-                  },
-                  label: Text(FlutterI18n.translate(context, "controls_lock")),
-                  icon: const Icon(Icons.lock_outline_rounded),
-                ),
+              SplitButtonAction(
+                icon: Icons.lock_outline_rounded,
+                label: FlutterI18n.translate(context, "controls_lock"),
+                onPressed: () {
+                  try {
+                    context.read<ScooterService>().lock();
+                  } catch (e) {
+                    Fluttertoast.showToast(msg: e.toString());
+                  }
+                },
               ),
             ],
           ),
-          SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.onSurface,
-                    foregroundColor: Theme.of(context).colorScheme.surface,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                  onPressed: () {
-                    try {
-                      context.read<ScooterService>().wakeUp();
-                      Navigator.of(context).pop();
-                    } catch (e) {
-                      Fluttertoast.showToast(msg: e.toString());
-                    }
-                  },
-                  label: Text(FlutterI18n.translate(context, "controls_wake_up")),
-                  icon: const Icon(Icons.power_settings_new_rounded),
-                ),
-              ),
-              SizedBox(width: 16),
-              Expanded(
-                child: Selector<ScooterService, bool?>(
-                  selector: (context, s) => s.identity.supportsHibernateFor,
-                  builder: (context, supportsHibernateFor, _) {
-                    // capability not probed yet: block the button so an
-                    // instant hibernate can't slip through before we know
-                    // whether a wake timer can be scheduled
-                    final probing = supportsHibernateFor == null;
-                    return TextButton.icon(
-                      style: TextButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.onSurface,
-                        foregroundColor: Theme.of(context).colorScheme.surface,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      onPressed: probing
-                          ? null
-                          : () async {
-                              final service = context.read<ScooterService>();
-                              if (supportsHibernateFor == true) {
-                                final done = await showModalBottomSheet<bool>(
-                                  context: context,
-                                  showDragHandle: true,
-                                  isScrollControlled: true,
-                                  builder: (context) => const HibernateSheet(),
-                                );
-                                if (!context.mounted) return;
-                                // also close if the scooter disconnected while the sheet
-                                // was open: the disconnect listener above will have
-                                // popped the sheet instead of this control sheet
-                                if (done == true || !service.connected) {
-                                  Navigator.of(context).pop();
-                                }
-                              } else {
-                                try {
-                                  service.hibernate();
-                                  Navigator.of(context).pop();
-                                } catch (e) {
-                                  Fluttertoast.showToast(msg: e.toString());
-                                }
-                              }
-                            },
-                      label: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(FlutterI18n.translate(context, "controls_hibernate")),
-                          if (probing) ...[
-                            const SizedBox(width: 8),
-                            const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ],
-                        ],
-                      ),
-                      icon: const Icon(Icons.nightlight_outlined),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-          Selector<ScooterService, bool>(
-            selector: (context, s) => s.identity.isLibrescoot == true,
-            builder: (context, isLibrescoot, _) {
-              if (!isLibrescoot) return const SizedBox.shrink();
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 16),
-                  Selector<ScooterService, bool>(
-                    selector: (context, s) => s.state?.permitsHardReboot == true,
-                    builder: (context, permitsHardReboot, _) {
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: TextButton.icon(
-                              style: TextButton.styleFrom(
-                                backgroundColor: Theme.of(context).colorScheme.onSurface,
-                                foregroundColor: Theme.of(context).colorScheme.surface,
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                              ),
-                              onPressed: () async {
-                                try {
-                                  await context.read<ScooterService>().reboot();
-                                  if (!context.mounted) return;
-                                  Navigator.of(context).pop();
-                                } catch (e) {
-                                  Fluttertoast.showToast(msg: e.toString());
-                                }
-                              },
-                              label: Text(FlutterI18n.translate(context, "controls_reboot")),
-                              icon: const Icon(Icons.restart_alt_rounded),
-                            ),
-                          ),
-                          if (permitsHardReboot) ...[
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: TextButton.icon(
-                                style: TextButton.styleFrom(
-                                  backgroundColor: Theme.of(context).colorScheme.onSurface,
-                                  foregroundColor: Theme.of(context).colorScheme.surface,
-                                  padding: const EdgeInsets.symmetric(vertical: 16),
-                                ),
-                                onPressed: () async {
-                                  final confirmed = await _confirmHardReboot(context);
-                                  if (!mounted) return;
-                                  if (!confirmed) return;
-                                  try {
-                                    if (!context.mounted) return;
-                                    await context.read<ScooterService>().hardReboot();
-                                    if (!context.mounted) return;
-                                    Navigator.of(context).pop();
-                                  } catch (e) {
-                                    Fluttertoast.showToast(msg: e.toString());
-                                  }
-                                },
-                                label: Text(FlutterI18n.translate(context, "controls_hard_reboot")),
-                                icon: const Icon(Icons.warning_amber_rounded),
-                              ),
-                            ),
-                          ],
-                        ],
-                      );
+          const SizedBox(height: 16),
+          Selector<ScooterService, bool?>(
+            selector: (context, s) => s.identity.supportsHibernateFor,
+            builder: (context, supportsHibernateFor, _) {
+              // capability not probed yet: block the button so an
+              // instant hibernate can't slip through before we know
+              // whether a wake timer can be scheduled
+              final probing = supportsHibernateFor == null;
+              return SplitButton(
+                actions: [
+                  SplitButtonAction(
+                    icon: Icons.power_settings_new_rounded,
+                    label: FlutterI18n.translate(context, "controls_wake_up"),
+                    onPressed: () {
+                      try {
+                        context.read<ScooterService>().wakeUp();
+                        Navigator.of(context).pop();
+                      } catch (e) {
+                        Fluttertoast.showToast(msg: e.toString());
+                      }
                     },
+                  ),
+                  SplitButtonAction(
+                    icon: Icons.nightlight_outlined,
+                    label: FlutterI18n.translate(context, "controls_hibernate"),
+                    busy: probing,
+                    onPressed: probing ? null : () => _hibernate(context, withWakeTimer: supportsHibernateFor),
                   ),
                 ],
               );
             },
           ),
-          if (context.select<ScooterService, bool>((service) => service.identity.isLibrescoot == true)) ...[
-            const SizedBox(height: 16),
-            TextButton.icon(
-              style: TextButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.onSurface,
-                foregroundColor: Theme.of(context).colorScheme.surface,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              onPressed: _isSendingTime
-                  ? null
-                  : () async {
-                      setState(() => _isSendingTime = true);
-                      try {
-                        final service = context.read<ScooterService>();
-                        final result = await service.actions.setClock(DateTime.now());
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: Text(FlutterI18n.translate(
-                            context,
-                            result == "time:ok" ? "ls_settings_clock_success" : "ls_settings_clock_error",
-                            translationParams: result == "time:ok" ? null : {"result": result ?? ""},
-                          ))),
-                        );
-                      } finally {
-                        if (mounted) setState(() => _isSendingTime = false);
-                      }
-                    },
-              icon: _isSendingTime
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.access_time_outlined),
-              label: Text(FlutterI18n.translate(context, "ls_settings_clock_title")),
+          Selector<ScooterService, ({bool isLibrescoot, bool permitsHardReboot})>(
+            selector: (context, s) => (
+              isLibrescoot: s.identity.isLibrescoot == true,
+              permitsHardReboot: s.state?.permitsHardReboot == true,
             ),
-          ],
+            builder: (context, scooter, _) {
+              if (!scooter.isLibrescoot) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: SplitButton(
+                  actions: [
+                    SplitButtonAction(
+                      icon: Icons.restart_alt_rounded,
+                      label: FlutterI18n.translate(context, "controls_reboot"),
+                      onPressed: () async {
+                        try {
+                          await context.read<ScooterService>().reboot();
+                          if (!context.mounted) return;
+                          Navigator.of(context).pop();
+                        } catch (e) {
+                          Fluttertoast.showToast(msg: e.toString());
+                        }
+                      },
+                    ),
+                    if (scooter.permitsHardReboot)
+                      SplitButtonAction(
+                        icon: Icons.warning_amber_rounded,
+                        label: FlutterI18n.translate(context, "controls_hard_reboot"),
+                        onPressed: () async {
+                          final confirmed = await _confirmHardReboot(context);
+                          if (!confirmed || !context.mounted) return;
+                          try {
+                            await context.read<ScooterService>().hardReboot();
+                            if (!context.mounted) return;
+                            Navigator.of(context).pop();
+                          } catch (e) {
+                            Fluttertoast.showToast(msg: e.toString());
+                          }
+                        },
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
           SizedBox(height: 64),
         ],
       ),

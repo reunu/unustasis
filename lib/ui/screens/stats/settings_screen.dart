@@ -80,6 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   int? _keycardCount;
   bool _isSendingApn = false;
   bool _isUpdatingUsbMode = false;
+  bool _isSendingTime = false;
   bool _apnLoaded = false;
   bool _apnLoadStarted = false;
   String? _apn;
@@ -174,7 +175,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     _apn = null;
     _batteryKeepActive = _alarmEnabled = _alarmHonk = null;
     _isSendingAutoLock = _isSendingAutoHibernate = _isSendingApn = false;
-    _isUpdatingUsbMode = _isSendingBatteryKeepActive = false;
+    _isUpdatingUsbMode = _isSendingTime = _isSendingBatteryKeepActive = false;
     _isSendingAlarmEnabled = _isSendingAlarmHonk = false;
   }
 
@@ -1441,6 +1442,28 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           ),
       ];
 
+  Future<void> _sendClock() async {
+    final session = _session;
+    if (!_isCurrent(session)) return;
+    setState(() => _isSendingTime = true);
+    String? result;
+    try {
+      result = await context.read<ScooterService>().actions.setClock(DateTime.now());
+    } catch (e) {
+      result = e.toString();
+    }
+    if (!mounted || !_isCurrent(session)) return;
+    setState(() => _isSendingTime = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+          content: Text(FlutterI18n.translate(
+        context,
+        result == "time:ok" ? "ls_settings_clock_success" : "ls_settings_clock_error",
+        translationParams: result == "time:ok" ? null : {"result": result ?? ""},
+      ))),
+    );
+  }
+
   List<Widget> _updatesItems({
     required UsbMode? usbMode,
     required bool connected,
@@ -1458,6 +1481,16 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
                 ? null
                 : () => Navigator.push(context, MaterialPageRoute(builder: (context) => const LsOtaScreen())),
           ),
+        ListTile(
+          enabled: !_scooterAsleep,
+          leading: const Icon(Icons.access_time_outlined),
+          title: _lsTitle(FlutterI18n.translate(context, "ls_settings_clock_title")),
+          subtitle: Text(FlutterI18n.translate(context, "ls_settings_clock_subtitle")),
+          trailing: _isSendingTime
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.sync_rounded),
+          onTap: _isSendingTime || _scooterAsleep ? null : _sendClock,
+        ),
         ListTile(
           enabled: !_scooterAsleep,
           leading: const Icon(Icons.usb_outlined),

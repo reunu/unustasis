@@ -40,11 +40,11 @@ fragment {
     vec3 normal = GetWorldNormal();
     material.base_color = vec4(SRGBToLinear(texture(color_map, uv).rgb) *
         GetVertexColor().rgb * material_params.color, 1.0);
+    // Matte paint scatters a little light before that reaches the pigment.
+    if (material_params.finish == 1.0) material.base_color.rgb += 0.012;
     // Where the surface curves within a pixel, its highlight widens.
     vec3 curve = max(abs(dFdx(normal)), abs(dFdy(normal)));
     float widened = max(curve.x, max(curve.y, curve.z));
-    // Matte paint scatters a little light before that reaches the pigment.
-    if (material_params.finish == 1.0) material.base_color.rgb += 0.012;
     material.roughness =
         min(max(surface.g * material_params.roughness, 0.0525) + widened, 1.0);
     material.metallic = surface.b * material_params.metallic;
