@@ -16,6 +16,7 @@ import 'scooter_3d_materials.dart';
 import 'scooter_3d_motion.dart';
 import 'scooter_3d_plate.dart';
 import 'scooter_3d_shadow.dart';
+import 'scooter_3d_sky.dart';
 import 'scooter_3d_wings.dart';
 import 'scooter_3d_winter.dart';
 
@@ -195,7 +196,7 @@ class Scooter3DModel {
       rootBundle.load('assets/scooter_3d/scooter.glb'),
       // Named in full, as the build reads it to see what has to be drawn.
       Node.fromGlbAsset('assets/scooter_3d/scooter.glb'),
-      EnvironmentMap.fromEquirectImageAsset(assetPath: 'assets/scooter_3d/studio_light.hdr'),
+      EnvironmentMap.fromEquirectImageBytes(bytes: Scooter3DSky.panorama()),
     ).wait;
     model.scene
       ..features = Scooter3DShaders.lighting
@@ -876,7 +877,7 @@ class Scooter3DModel {
         parameters
           ..setFloat('plain', value > 0 ? 1 : 0)
           ..setVec3('color', surface.color * (1 - value))
-          ..setFloat('studio', 1 - value);
+          ..setFloat('sky', 1 - value);
       }
       lens.over?.visible = value > 0;
       lens.copy?.opacity = value;

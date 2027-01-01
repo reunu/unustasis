@@ -1,6 +1,8 @@
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart';
 
+import 'scooter_3d_sky.dart';
+
 /// The materials in `shaders/scooter_3d/`.
 ///
 /// Each is named in full, which is how the build finds out what to make shaders for.
@@ -13,7 +15,7 @@ abstract final class Scooter3DShaders {
   static final shadow = FmatMaterial.define(const FmatSource('shaders/scooter_3d/scooter_shadow.fmat'));
   static final solid = FmatMaterial.define(const FmatSource('shaders/scooter_3d/scooter_solid.fmat'));
 
-  /// The studio around the scooter is its only light.
+  /// The sky is the scooter's only light, see [Scooter3DSky].
   static final lighting = SceneFeatures.define(const {});
 }
 

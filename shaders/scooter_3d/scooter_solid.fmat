@@ -1,4 +1,4 @@
-// The scooter's surfaces, snow and wings included, lit by the studio alone.
+// The scooter's surfaces, snow and wings included, lit by the sky alone.
 material {
   name: "ScooterSolid",
   shading_model: lit,
@@ -10,8 +10,8 @@ material {
     { type: vec3, name: emissive, default: [0, 0, 0] },
     { type: float, name: metallic, default: 0 },
     { type: float, name: roughness, default: 1 },
-    // How much of the studio's light it takes.
-    { type: float, name: studio, default: 1 },
+    // How much of the sky's light it takes.
+    { type: float, name: sky, default: 1 },
     // Of a painted surface: 1 matte, 2 under a clear coat.
     { type: float, name: finish, default: 0 },
     // 1 keeps its color out of the tone mapping.
@@ -43,6 +43,8 @@ fragment {
     // Where the surface curves within a pixel, its highlight widens.
     vec3 curve = max(abs(dFdx(normal)), abs(dFdy(normal)));
     float widened = max(curve.x, max(curve.y, curve.z));
+    // Matte paint scatters a little light before that reaches the pigment.
+    if (material_params.finish == 1.0) material.base_color.rgb += 0.012;
     material.roughness =
         min(max(surface.g * material_params.roughness, 0.0525) + widened, 1.0);
     material.metallic = surface.b * material_params.metallic;
@@ -55,7 +57,7 @@ fragment {
                         SRGBToLinear(texture(light_map, light_uv).rgb);
   }
 
-  highp vec3 StudioReflection(vec3 normal, float roughness) {
+  highp vec3 SkyReflection(vec3 normal, float roughness) {
     vec3 mirrored = reflect(-GetViewDirection(), normal);
     // Rough surfaces do not gather light from behind themselves.
     vec3 toward = normalize(mix(mirrored, normal, roughness * roughness));
@@ -64,9 +66,9 @@ fragment {
 
   void Ambient(MaterialInputs material, inout AmbientContext ambient) {
     float roughness = material.roughness;
-    ambient.irradiance *= material_params.studio;
-    ambient.radiance = StudioReflection(material.normal, roughness) *
-                       material_params.studio;
+    ambient.irradiance *= material_params.sky;
+    ambient.radiance = SkyReflection(material.normal, roughness) *
+                       material_params.sky;
     float facing =
         clamp(dot(material.normal, GetViewDirection()), 0.0, 1.0);
     float open = material.occlusion;
@@ -89,7 +91,7 @@ fragment {
     return inside.x * inside.y * fading * fading * smoothstep(0.1, 0.4, ahead);
   }
 
-  // The lamps of the studio, whose picture is too coarse for a clear coat.
+  // What a clear coat mirrors. The sky alone would leave it without highlights.
   highp float Lamps(highp vec3 toward, highp float soft) {
     highp float sky = smoothstep(-0.06 - soft, 0.10 + soft, toward.y);
     highp float light = 0.10 + 0.75 * sky * (1.0 - 0.75 * smoothstep(0.0, 0.8, toward.y));
@@ -103,34 +105,26 @@ fragment {
 
   // Keeps a bright paint from turning into a plain white, and its shine visible.
   highp vec3 Shoulder(highp vec3 color) {
-    highp vec3 over = max(color - 0.55, 0.0);
-    return min(color, 0.55) + 0.45 * (1.0 - exp(-over / 0.45));
-  }
-
-  // The studio lights everything evenly. This brings out the shape.
-  float Form(vec3 normal) {
-    float lit = smoothstep(-0.7, 0.95, dot(normal, normalize(vec3(-0.35, 0.75, 0.55))));
-    return mix(0.66, 1.12, lit);
+    highp float top = max(color.r, max(color.g, max(color.b, 0.001)));
+    highp float over = max(top - 0.55, 0.0);
+    return color * (min(top, 0.55) + 0.45 * (1.0 - exp(-over / 0.45))) / top;
   }
 
   highp vec4 Composite(MaterialInputs material, LightingResult lit) {
     highp vec3 color =
         lit.indirect_diffuse + lit.indirect_specular + lit.emissive;
-    // The shine of a paint comes from its finish.
+    // All the shine of a paint is that of its clear coat.
     if (material_params.finish > 0.5)
-      color = lit.indirect_diffuse * Form(GetWorldNormal()) + lit.emissive;
+      color = lit.indirect_diffuse + lit.emissive;
     color = material_params.plain > 0.5 ? Shoulder(color) : ScooterTone(color);
-    if (material_params.finish > 0.5) {
-      bool coated = material_params.finish > 1.5;
+    if (material_params.finish > 1.5) {
       highp vec3 normal = normalize(GetWorldNormal());
       highp vec3 mirrored = reflect(-GetViewDirection(), normal);
       // Edges narrower than a pixel would glitter.
       highp vec3 bend = fwidth(normal);
       float calm = 1.0 - smoothstep(0.1, 0.5, max(bend.x, max(bend.y, bend.z)));
       float away = 1.0 - clamp(dot(normal, GetViewDirection()), 0.2, 1.0);
-      float lamps = Lamps(mirrored, coated ? 0.06 : 0.7);
-      float shine = coated ? (0.04 + 0.96 * pow(away, 5.0)) * lamps
-                           : 0.02 * lamps + 0.12 * pow(away, 2.5);
+      float shine = (0.04 + 0.96 * pow(away, 5.0)) * Lamps(mirrored, 0.06);
       // Adds up like light but never beyond white.
       color += (1.0 - color) * (1.0 - exp(-calm * shine));
     }
