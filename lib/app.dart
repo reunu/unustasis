@@ -73,6 +73,7 @@ class _MyAppState extends State<MyApp> {
       secondarySOC: service.battery.secondarySOC,
       scooterName: service.identity.name,
       scooterColor: service.identity.color,
+      scooterPaint: service.scooterPaint?.hex,
       lastLocation: service.identity.lastLocation,
       seatClosed: service.vehicle.seatClosed,
       scooterLocked: service.vehicle.handlebarsLocked,

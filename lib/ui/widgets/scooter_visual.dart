@@ -4,8 +4,10 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
+import '../../domain/scooter_colors.dart';
 import '../../domain/scooter_state.dart';
 import '../theme/theme_helper.dart';
+import 'scooter_picture.dart';
 
 class ScooterVisual extends StatefulWidget {
   final ScooterState? state;
@@ -13,6 +15,9 @@ class ScooterVisual extends StatefulWidget {
   final bool blinkerLeft;
   final bool blinkerRight;
   final int? color;
+
+  /// Worn instead of [color].
+  final ScooterPaint? paint;
   final bool winter;
   final bool aprilFools;
   final bool halloween;
@@ -26,6 +31,7 @@ class ScooterVisual extends StatefulWidget {
     this.aprilFools = false,
     this.halloween = false,
     this.color,
+    this.paint,
     super.key,
   });
 
@@ -228,8 +234,10 @@ class _ScooterVisualState extends State<ScooterVisual> {
                     secondChild: Image(
                       // keep showing the previous scooter while the new color decodes
                       gaplessPlayback: true,
-                      image: AssetImage(
-                        "images/scooter/base_${widget.aprilFools ? 9 : widget.color ?? 1}.webp",
+                      image: scooterFront(
+                        widget.aprilFools
+                            ? const ScooterColorSelection(9)
+                            : ScooterColorSelection(widget.color ?? 1, widget.paint),
                       ),
                     ),
                     crossFadeState: widget.state == ScooterState.disconnected

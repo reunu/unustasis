@@ -20,6 +20,7 @@ import '../../../domain/scooter_colors.dart';
 import '../../../service/recap_service.dart';
 import '../../widgets/clouds.dart';
 import '../../widgets/primary_button.dart';
+import '../../widgets/scooter_picture.dart';
 import 'librescoot_dbc.dart';
 import 'recap_format.dart';
 import 'recap_widgets.dart';
@@ -66,9 +67,12 @@ class RecapPageSpec {
 class _SectionTones {
   _SectionTones(RecapData data) {
     final colors = <Color>[];
-    for (final index in data.scooterColors) {
-      if (index == 0 || index == 1) continue; // black and white are already base tones
-      final color = scooterColors[index]?.displayColor;
+    for (final look in data.scooterLooks) {
+      final color = switch (look) {
+        ScooterColorSelection(:final paint?) => paint.color,
+        ScooterColorSelection(color: 0 || 1) => null, // black and white are already base tones
+        ScooterColorSelection(:final color) => scooterColors[color]?.displayColor,
+      };
       if (color != null && !colors.contains(color)) colors.add(color);
     }
     _scooters = [for (final c in colors) RecapTone.color(c)];
@@ -187,8 +191,8 @@ class _Page extends StatelessWidget {
       );
 }
 
-Widget _scooterImage(int color, {double? height}) => Image.asset(
-      'images/scooter/base_${color.clamp(0, 9)}.webp',
+Widget _scooterImage(ScooterColorSelection look, {double? height}) => Image(
+      image: scooterFront(look),
       height: height,
       fit: BoxFit.contain,
       errorBuilder: (_, __, ___) => SizedBox(height: height),
@@ -200,8 +204,8 @@ const _scooterAspectRatio = 866 / 1800;
 /// The scooter as large as the space allows, sized like the home screen's:
 /// as tall as fits, but no wider than 55 % of the screen.
 class _ScooterFill extends StatelessWidget {
-  const _ScooterFill(this.color, {this.lightsOn = false});
-  final int color;
+  const _ScooterFill(this.look, {this.lightsOn = false});
+  final ScooterColorSelection look;
 
   /// Switches the lights on once the page is shown: first the daytime running
   /// light (the home screen's light ring), then the high beam.
@@ -215,7 +219,7 @@ class _ScooterFill extends StatelessWidget {
             constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.55),
             child: AspectRatio(
               aspectRatio: _scooterAspectRatio,
-              child: lightsOn ? _ScooterLightsOn(_scooterImage(color)) : _scooterImage(color),
+              child: lightsOn ? _ScooterLightsOn(_scooterImage(look)) : _scooterImage(look),
             ),
           ),
         ),
@@ -224,15 +228,15 @@ class _ScooterFill extends StatelessWidget {
 
 /// Every ridden scooter side by side, or just the main one.
 class _ScooterFills extends StatelessWidget {
-  const _ScooterFills(this.colors, {this.lightsOn = false});
-  final List<int> colors;
+  const _ScooterFills(this.looks, {this.lightsOn = false});
+  final List<ScooterColorSelection> looks;
   final bool lightsOn;
 
   @override
-  Widget build(BuildContext context) => colors.length == 1
-      ? _ScooterFill(colors.single, lightsOn: lightsOn)
+  Widget build(BuildContext context) => looks.length == 1
+      ? _ScooterFill(looks.single, lightsOn: lightsOn)
       : Row(children: [
-          for (final color in colors) Expanded(child: _ScooterFill(color, lightsOn: lightsOn)),
+          for (final look in looks) Expanded(child: _ScooterFill(look, lightsOn: lightsOn)),
         ]);
 }
 
@@ -241,9 +245,9 @@ String _scooterNames(BuildContext context, RecapData data) => data.scooters.leng
     ? rt(context, 'recap_scooters_count', {'count': recapNumber(context, data.scooters.length)})
     : data.scooterName ?? rt(context, 'recap_scooter_fallback');
 
-/// Colors of the scooters shown as artwork: up to three ridden ones.
-List<int> _shownScooterColors(RecapData data) =>
-    data.scooters.length < 2 ? [data.scooterColor] : [for (final scooter in data.scooters.take(3)) scooter.color];
+/// What the scooters shown as artwork look like: up to three ridden ones.
+List<ScooterColorSelection> _shownScooters(RecapData data) =>
+    data.scooters.length < 2 ? [data.scooterLook] : [for (final scooter in data.scooters.take(3)) scooter.look];
 
 /// The scooter's lights coming on in order: DRL first, then the high beam.
 class _ScooterLightsOn extends StatelessWidget {
@@ -316,7 +320,7 @@ class _TitlePage extends StatelessWidget {
         child: Text(rt(context, 'recap_title_subline'), style: recapLead(context)),
       ),
       Expanded(
-        child: RecapReveal(delay: const Duration(milliseconds: 600), child: _ScooterFills(_shownScooterColors(data))),
+        child: RecapReveal(delay: const Duration(milliseconds: 600), child: _ScooterFills(_shownScooters(data))),
       ),
       Center(child: Text(range, style: recapCaption(context))),
       if (data.mock) ...[
@@ -375,7 +379,7 @@ class _ScootersPage extends StatelessWidget {
           delay: Duration(milliseconds: 300 + 400 * i),
           child: _Card(
             child: Row(children: [
-              _scooterImage(scooter.color, height: 72),
+              _scooterImage(scooter.look, height: 72),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1286,7 +1290,7 @@ class _SummaryCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          for (final color in _shownScooterColors(data)) _scooterImage(color, height: 56),
+          for (final look in _shownScooters(data)) _scooterImage(look, height: 56),
         ]),
         const SizedBox(height: 12),
         if (profile != null)
@@ -1385,7 +1389,7 @@ class _OutroPage extends StatelessWidget {
           empty ? rt(context, 'recap_empty_body') : rt(context, 'recap_outro_subtitle', {'next': '${recapYear + 1}'}),
           style: recapLead(context),
         ),
-        Expanded(child: _ScooterFills(_shownScooterColors(data), lightsOn: true)),
+        Expanded(child: _ScooterFills(_shownScooters(data), lightsOn: true)),
         PrimaryButton(
           text: rt(context, 'recap_close'),
           onPressed: () => Navigator.of(context).maybePop(),

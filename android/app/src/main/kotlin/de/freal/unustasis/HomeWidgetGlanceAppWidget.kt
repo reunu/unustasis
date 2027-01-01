@@ -4,6 +4,8 @@ import es.antonborri.home_widget.HomeWidgetGlanceState
 import es.antonborri.home_widget.HomeWidgetGlanceStateDefinition
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.icu.text.CaseMap.Title
 import android.net.Uri
 import android.os.Build
@@ -65,6 +67,37 @@ class HomeWidgetGlanceAppWidget : GlanceAppWidget() {
         R.drawable.base_9
     )
 
+    /**
+     * The scooter in any paint, mixed from the pictures of the black and the
+     * white one, like PaintedScooter does in the app.
+     */
+    private fun paintedScooter(context: Context, paint: String): Bitmap {
+        painted?.let { (last, picture) -> if (last == paint) return picture }
+        val half = BitmapFactory.Options().apply { inSampleSize = 2; inScaled = false }
+        val black = BitmapFactory.decodeResource(context.resources, R.drawable.base_0, half)
+        val white = BitmapFactory.decodeResource(context.resources, R.drawable.base_1, half)
+        val (width, height) = black.width to black.height
+        val dark = IntArray(width * height).also { black.getPixels(it, 0, width, 0, 0, width, height) }
+        val light = IntArray(width * height).also { white.getPixels(it, 0, width, 0, 0, width, height) }
+        val color = android.graphics.Color.parseColor(paint)
+        for (i in dark.indices) {
+            var pixel = dark[i] and (0xFF shl 24)
+            for (shift in 0..16 step 8) {
+                fun Int.channel() = this shr shift and 0xFF
+                // The paint on the two pictures.
+                val (from, to) = 0x181818.channel() to 0xEDF2F6.channel()
+                val mixed = dark[i].channel() +
+                    (color.channel() - from) * (light[i].channel() - dark[i].channel()) / (to - from)
+                pixel = pixel or (mixed.coerceIn(0, 0xFF) shl shift)
+            }
+            dark[i] = pixel
+        }
+        return Bitmap.createBitmap(dark, width, height, Bitmap.Config.ARGB_8888).also { painted = paint to it }
+    }
+
+    /** The last one. Every size of the widget shows it. */
+    private var painted: Pair<String, Bitmap>? = null
+
     companion object {
         private val TINY = DpSize(100.dp, 90.dp)
         private val FLAT_BAR = DpSize(200.dp, 40.dp)
@@ -118,6 +151,7 @@ class HomeWidgetGlanceAppWidget : GlanceAppWidget() {
         val soc2 : Int = data.getInt("soc2", 0)
         val scooterName : String = data.getString("scooterName", "Unu Scooter")!!
         val scooterColor : Int = data.getInt("scooterColor", 1)
+        val scooterPaint : String? = data.getString("scooterPaint", null)
         val lastLat : String? = data.getString("lastLat", null)
         val lastLon : String? = data.getString("lastLon", null)
         val debugText : String = size.width.toString() + "x" + size.height.toString()
@@ -254,7 +288,10 @@ class HomeWidgetGlanceAppWidget : GlanceAppWidget() {
                             }
                             Spacer(GlanceModifier.defaultWeight())
                             Image(
-                                provider = ImageProvider(SCOOTER_BASE_IMAGES[scooterColor]),
+                                provider = if (scooterPaint != null)
+                                    ImageProvider(paintedScooter(context, scooterPaint))
+                                else
+                                    ImageProvider(SCOOTER_BASE_IMAGES[scooterColor]),
                                 contentDescription = "Scooter",
                                 modifier = GlanceModifier.padding(bottom = 4.dp).width(80.dp),
                                 contentScale = ContentScale.Fit

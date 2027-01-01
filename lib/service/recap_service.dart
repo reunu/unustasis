@@ -9,6 +9,7 @@ import '../domain/recap/recap_mock_data.dart';
 import '../domain/nav_destination.dart';
 import '../domain/recap/recap_stats.dart';
 import '../domain/saved_scooter.dart';
+import '../domain/scooter_colors.dart';
 import '../domain/statistics_helper.dart';
 
 final _log = Logger('RecapService');
@@ -54,9 +55,9 @@ class RecapAvailability {
 
 /// A saved scooter that was unlocked in the recap window.
 class RecapScooter {
-  const RecapScooter({required this.name, required this.color, required this.unlocks});
+  const RecapScooter({required this.name, required this.look, required this.unlocks});
   final String name;
-  final int color;
+  final ScooterColorSelection look;
   final int unlocks;
 }
 
@@ -65,12 +66,12 @@ class RecapData {
   const RecapData({
     required this.stats,
     required this.scooterName,
-    required this.scooterColor,
+    required this.scooterLook,
     required this.isLibrescoot,
     required this.mapsAllowed,
     required this.mock,
     this.placeNames = const {},
-    this.scooterColors = const [],
+    this.scooterLooks = const [],
     this.anyLibrescoot = false,
     this.scooters = const [],
   });
@@ -82,9 +83,9 @@ class RecapData {
   /// named.
   final List<RecapScooter> scooters;
 
-  /// Color indices of the saved scooters, main scooter first, used as page
-  /// backgrounds.
-  final List<int> scooterColors;
+  /// What the saved scooters look like, main scooter first. Their colors are
+  /// used as page backgrounds.
+  final List<ScooterColorSelection> scooterLooks;
 
   /// At least one saved scooter runs Librescoot (shown on the share card).
   final bool anyLibrescoot;
@@ -93,7 +94,7 @@ class RecapData {
   /// without an entry are shown without a name.
   final Map<RecapPlace, String> placeNames;
   final String? scooterName;
-  final int scooterColor;
+  final ScooterColorSelection scooterLook;
 
   /// Whether the main scooter runs Librescoot. Anything not detected as
   /// Librescoot counts as stock firmware.
@@ -152,21 +153,21 @@ Future<RecapData> loadRecap({
     stats: stats,
     scooters: [
       for (final e in ridden)
-        RecapScooter(name: savedScooters[e.key]!.name, color: savedScooters[e.key]!.color, unlocks: e.value),
+        RecapScooter(name: savedScooters[e.key]!.name, look: savedScooters[e.key]!.colorSelection, unlocks: e.value),
     ],
     scooterName: scooter?.name,
-    scooterColor: scooter?.color ?? 1,
+    scooterLook: scooter?.colorSelection ?? const ScooterColorSelection(1),
     isLibrescoot: scooter?.isLibrescoot == true,
     anyLibrescoot: savedScooters.values.any((saved) => saved.isLibrescoot == true),
     mapsAllowed: mapsAllowed,
     mock: useMockData,
     placeNames: nameRecapPlaces(stats.places, destinations),
-    scooterColors: [
-      if (scooter != null) scooter.color,
+    scooterLooks: [
+      if (scooter != null) scooter.colorSelection,
       for (final saved in savedScooters.values)
-        if (saved != scooter) saved.color,
+        if (saved != scooter) saved.colorSelection,
       // Debug builds without saved scooters (e.g. a simulator) show sample colors.
-      if (useMockData && savedScooters.isEmpty) ...[6, 4],
+      if (useMockData && savedScooters.isEmpty) ...const [ScooterColorSelection(6), ScooterColorSelection(4)],
     ],
   );
 }

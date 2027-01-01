@@ -32,6 +32,7 @@ int? _primarySOC;
 int? _secondarySOC;
 String? _scooterName;
 int? _scooterColor;
+String? _scooterPaint;
 LatLng? _lastLocation;
 bool? _seatClosed;
 bool? _scooterLocked = true;
@@ -53,6 +54,7 @@ Future<void> seedCachesFromWidget() async {
   _secondarySOC = await HomeWidget.getWidgetData<int?>('soc2');
   _scooterName = await HomeWidget.getWidgetData<String?>('scooterName');
   _scooterColor = await HomeWidget.getWidgetData<int?>('scooterColor');
+  _scooterPaint = await HomeWidget.getWidgetData<String?>('scooterPaint');
   _stateName = await HomeWidget.getWidgetData<String?>('stateName');
   _lockStateName = await HomeWidget.getWidgetData<String?>('lockStateName') ?? '';
   _seatClosed = await HomeWidget.getWidgetData<bool?>('seatClosed');
@@ -131,6 +133,7 @@ void passToWidget({
   int? secondarySOC,
   String? scooterName,
   int? scooterColor,
+  String? scooterPaint,
   LatLng? lastLocation,
   bool? seatClosed,
   bool? scooterLocked,
@@ -161,6 +164,7 @@ void passToWidget({
       secondarySOC != _secondarySOC ||
       scooterName != _scooterName ||
       scooterColor != _scooterColor ||
+      scooterPaint != _scooterPaint ||
       lastLocation != _lastLocation ||
       seatClosed != _seatClosed ||
       scooterLocked != _scooterLocked;
@@ -175,7 +179,10 @@ void passToWidget({
   _primarySOC = primarySOC ?? _primarySOC;
   _secondarySOC = secondarySOC ?? _secondarySOC;
   _scooterName = scooterName ?? _scooterName;
-  _scooterColor = scooterColor ?? _scooterColor;
+  if (scooterColor != null) {
+    _scooterColor = scooterColor;
+    _scooterPaint = scooterPaint;
+  }
   _lastLocation = lastLocation ?? _lastLocation;
   _seatClosed = seatClosed ?? _seatClosed;
   _scooterLocked = scooterLocked ?? _scooterLocked;
@@ -199,6 +206,7 @@ void passToWidget({
   );
   await HomeWidget.saveWidgetData<String>("scooterName", _scooterName);
   await HomeWidget.saveWidgetData<int>("scooterColor", _scooterColor);
+  await HomeWidget.saveWidgetData<String>("scooterPaint", _scooterPaint);
   await HomeWidget.saveWidgetData<bool>("seatClosed", _seatClosed);
   await HomeWidget.saveWidgetData<bool>("scooterLocked", _scooterLocked ?? true);
   await HomeWidget.saveWidgetData<String>("lockStateName", _lockStateName);

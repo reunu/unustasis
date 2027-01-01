@@ -1,15 +1,12 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:logging/logging.dart';
 
-import '../../../domain/scooter_colors.dart';
 import 'scooter_3d_look.dart';
 import 'scooter_3d_model.dart';
 import 'scooter_3d_motion.dart';
-import 'scooter_3d_picture.dart';
 
 /// A screen showing the scooter.
 abstract interface class Scooter3DHost {
@@ -33,7 +30,7 @@ abstract interface class Scooter3DHost {
 /// last shows it.
 class Scooter3DEngine {
   Scooter3DEngine._() {
-    _loading = _load();
+    _load();
   }
 
   static final _log = Logger('Scooter3DEngine');
@@ -42,10 +39,8 @@ class Scooter3DEngine {
   final _motion = Scooter3DMotion();
   final _view = SceneViewController();
   final List<Scooter3DHost> _hosts = [];
-  late final Future<void> _loading;
   Scooter3DModel? _model;
   Future<void>? _winter;
-  Size _size = Size.zero;
   PerspectiveCamera? _camera;
   bool failed = false;
 
@@ -61,28 +56,6 @@ class Scooter3DEngine {
 
   /// Starts loading ahead of the first screen.
   static void warmUp() => _shared ??= Scooter3DEngine._();
-
-  /// Takes a still picture of the scooter in [paint], null if there is no model
-  /// to take it of.
-  static Future<ui.Image?> takePicture(ScooterPaint paint) async {
-    final engine = _shared ??= Scooter3DEngine._();
-    await engine._loading;
-    final model = engine._model;
-    if (model == null) return null;
-    try {
-      final Future<ui.Image> picture;
-      try {
-        picture = takeScooterPicture(model, Scooter3DLook(solid: true, customPaint: paint, reduceMotion: true));
-      } finally {
-        // Before the screen can draw the scooter again.
-        engine._resume(model);
-      }
-      return await picture;
-    } catch (e, stack) {
-      _log.warning('Could not take a picture of the 3D scooter', e, stack);
-      return null;
-    }
-  }
 
   /// Gives [host] the scooter until a later one asks for it, or it [detach]es.
   /// An engine that failed before anyone could see it gets a second chance.
@@ -157,13 +130,6 @@ class Scooter3DEngine {
     _view.requestFrame();
   }
 
-  /// Puts [model] back to what it is showing on screen.
-  void _resume(Scooter3DModel model) {
-    if (_motion.look case final look?) model.paint(look);
-    _camera = model.show(_motion, _size);
-    _view.requestFrame();
-  }
-
   Future<void> _makeWinter(Scooter3DModel model) async {
     try {
       await model.makeWinter();
@@ -198,7 +164,7 @@ class Scooter3DEngine {
             maxFrameRate: rate,
             onTick: (elapsed, _) => _tick(model, elapsed, size),
             viewsBuilder: (_) => [
-              RenderView(camera: _camera ??= model.show(_motion, _size = size), layerMask: Scooter3DModel.layer),
+              RenderView(camera: _camera ??= model.show(_motion, size), layerMask: Scooter3DModel.layer),
             ],
           ),
         );
@@ -208,7 +174,7 @@ class Scooter3DEngine {
 
   void _tick(Scooter3DModel model, Duration elapsed, Size size) {
     final moving = _motion.step(elapsed.inMicroseconds / 1000);
-    _camera = model.show(_motion, _size = size);
+    _camera = model.show(_motion, size);
     _frameRate.value = _motion.frameRate;
     // This frame counts as one of them.
     if (moving) _view.requestFrame(settleFrames: 2);

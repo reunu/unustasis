@@ -240,6 +240,7 @@ class _Scooter3DVisualState extends State<Scooter3DVisual> {
         blinkerLeft: widget.blinkerLeft,
         blinkerRight: widget.blinkerRight,
         color: widget.color,
+        paint: widget.paint,
         winter: widget.winter,
         aprilFools: widget.aprilFools,
         halloween: widget.halloween,

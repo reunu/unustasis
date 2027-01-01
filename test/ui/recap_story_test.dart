@@ -30,12 +30,12 @@ RecapData _data(
       scooters: scooters,
       stats: computeRecapStats(empty ? const [] : generateMockRecapLog(scooterId: 'MOCK', now: _now), now: _now),
       scooterName: 'Rosie',
-      scooterColor: 3,
+      scooterLook: const ScooterColorSelection(3),
       isLibrescoot: librescoot,
       anyLibrescoot: librescoot,
       mapsAllowed: maps,
       mock: true,
-      scooterColors: colors,
+      scooterLooks: [for (final color in colors) ScooterColorSelection(color)],
     );
 
 Future<void> _pump(WidgetTester tester, RecapData data, {Size size = const Size(390, 844)}) async {
@@ -74,8 +74,8 @@ void main() {
 
   testWidgets('several scooters are counted together and get their own page', (tester) async {
     final data = _data(scooters: const [
-      RecapScooter(name: 'Rosie', color: 3, unlocks: 300),
-      RecapScooter(name: 'Blue', color: 5, unlocks: 100),
+      RecapScooter(name: 'Rosie', look: ScooterColorSelection(3), unlocks: 300),
+      RecapScooter(name: 'Blue', look: ScooterColorSelection(5), unlocks: 100),
     ]);
     final ids = buildRecapPages(data).map((p) => p.id).toList();
     expect(ids.sublist(1, 4), ['unlocks', 'scooters', 'days']);
@@ -192,7 +192,7 @@ void main() {
     final data = RecapData(
       stats: base.stats,
       scooterName: base.scooterName,
-      scooterColor: base.scooterColor,
+      scooterLook: base.scooterLook,
       isLibrescoot: false,
       anyLibrescoot: true,
       mapsAllowed: false,
@@ -292,7 +292,7 @@ void main() {
     final data = RecapData(
       stats: base.stats,
       scooterName: 'Rosie',
-      scooterColor: 3,
+      scooterLook: const ScooterColorSelection(3),
       isLibrescoot: false, // main scooter is stock…
       anyLibrescoot: true, // …but another saved scooter runs Librescoot
       mapsAllowed: false,
