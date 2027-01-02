@@ -1,6 +1,6 @@
 # Store builds
 
-`ci.yaml` runs Flutter analysis and tests on every push and pull request. A push to `main` builds a signed APK/AAB, publishes the AAB to Google Play internal testing, and creates a GitHub nightly prerelease. `testbuild.yaml` produces a signed APK on demand. `release.yaml` builds from a version tag or manual dispatch: prerelease tags target Play's `alpha` track; stable tags stage a **production draft** that must be rolled out manually in Play Console. `release.yaml` also uploads an iOS build to TestFlight; nightlies do not. The iOS job runs on the self-hosted Mac `gladius` (label `gladius-ios`, Xcode 27.3), because GitHub's hosted macOS arm64 runners did not pick up jobs. It imports the certificate into a temporary keychain and removes it afterwards. Tagged prereleases also request external TestFlight testing.
+`ci.yaml` runs Flutter analysis and tests on every push and pull request. Pushes do not build anything. For a build of `main` in Google Play internal testing, dispatch `release.yaml` with `play_track=internal` and `platforms=android`; `testbuild.yaml` produces a signed APK on demand. `release.yaml` builds from a version tag or manual dispatch: prerelease tags target Play's `alpha` track; stable tags stage a **production draft** that must be rolled out manually in Play Console. `release.yaml` also uploads an iOS build to TestFlight. The iOS job runs on the self-hosted Mac `gladius` (label `gladius-ios`, Xcode 27.3), because GitHub's hosted macOS arm64 runners did not pick up jobs. It imports the certificate into a temporary keychain and removes it afterwards. Tagged prereleases also request external TestFlight testing. Apple reviews one external beta per version at a time: to tag another one meanwhile, set the repository variable `RELEASE_PLATFORMS` to `android`, delete it once the run has started, and dispatch `release.yaml` for the tag with `platforms=ios` when the review is through.
 
 The Android package and iOS bundle ID are `de.freal.unustasis`. Builds use Flutter 3.50.4 and a seconds-since-2020 build number (greater than the app's existing `+N` codes); do not reuse a version code from a previous store upload.
 
@@ -12,7 +12,7 @@ The Play publisher is `stasis-play-publisher@android-apps-508215.iam.gserviceacc
 
 For a release, update `pubspec.yaml` to the desired version, write `changelog.md` for the GitHub release, and add `distribution/play/metadata/android/en-US/changelogs/<version>.txt` (plus any translations). Notes must be nonempty and at most 500 characters. Commit before tagging; a tag must match the version before `+` in pubspec. For example, `2.0.6-beta.1+47` uses tag `2.0.6-beta.1` and changelog `2.0.6-beta.1.txt`. A manual dispatch uses the current pubspec version and lets you choose a Play track; a production dispatch is always a draft. Do not promote a release without reviewing the built app and notes.
 
-Nightly notes come from commit subjects since the preceding nightly tag. Publishing verifies the uploaded bundle's SHA-256 and version code and checks the committed Play track; it does not change production while uploading a testing build.
+Publishing verifies the uploaded bundle's SHA-256 and version code and checks the committed Play track; it does not change production while uploading a testing build.
 
 ## Apple App Store Connect
 

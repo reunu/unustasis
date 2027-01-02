@@ -1,8 +1,8 @@
 name: CI
 
-# Analyze and test on every push and PR. Builds live in nightly.yaml (main)
-# and release.yaml (tags); this job only has to be fast enough that nobody
-# minds waiting for it.
+# Analyze and test on every push and PR. Builds live in release.yaml (tags and
+# on demand); this job only has to be fast enough that nobody minds waiting
+# for it.
 
 on:
   push:

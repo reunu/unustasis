@@ -69,8 +69,7 @@ passed release acceptance:
 flutter build apk --dart-define=SUNSHINE_BATTERY_REGISTRATION_ENABLED=true
 ```
 
-The CI test, nightly and release builds pass this flag, so store and nightly
-builds offer registration.
+The test and release builds pass this flag, so store builds offer registration.
 
 ## Identity readers
 

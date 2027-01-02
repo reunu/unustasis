@@ -1,7 +1,6 @@
 name: Test build
 
-# On-demand signed APK for any branch. Artifact only, no GitHub release, so
-# feature builds do not muddy the nightly list.
+# On-demand signed APK for any branch. Artifact only, no GitHub release.
 
 on:
   workflow_dispatch:
@@ -30,8 +29,8 @@ jobs:
 
       - run: flutter pub get
 
-      # Signed with the upload key so these can install over a nightly or a
-      # store build without an uninstall.
+      # Signed with the upload key so these can install over an APK from a GitHub
+      # release without an uninstall.
       - name: Write signing config
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}

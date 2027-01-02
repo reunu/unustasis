@@ -9,6 +9,10 @@ name: Release
 # the alpha track (external closed testing); releases without a suffix stage
 # a production draft whose rollout starts from the Play console. Any
 # production upload, dispatch included, lands as a draft.
+#
+# Apple reviews one external beta per version at a time. To tag another one
+# meanwhile, set the repository variable RELEASE_PLATFORMS to android for that
+# tag, and dispatch this workflow for the tag with platforms=ios afterward.
 
 permissions:
   contents: write
@@ -25,6 +29,11 @@ on:
         type: choice
         options: [internal, alpha, beta, production]
         default: internal
+      platforms:
+        description: What to build
+        type: choice
+        options: [all, android, ios]
+        default: all
 
 jobs:
   meta:
@@ -36,6 +45,7 @@ jobs:
       play_track: ${{ steps.v.outputs.play_track }}
       play_status: ${{ steps.v.outputs.play_status }}
       has_ios: ${{ steps.ios.outputs.has_ios }}
+      platforms: ${{ inputs.platforms || vars.RELEASE_PLATFORMS || 'all' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -84,6 +94,7 @@ jobs:
     name: Android
     runs-on: ubuntu-latest
     needs: meta
+    if: needs.meta.outputs.platforms != 'ios'
     outputs:
       version_code: ${{ steps.version.outputs.code }}
     steps:
@@ -195,7 +206,7 @@ jobs:
     # touches signing state there must be undone by the cleanup step below.
     runs-on: [self-hosted, gladius-ios]
     needs: meta
-    if: needs.meta.outputs.has_ios == 'true'
+    if: needs.meta.outputs.has_ios == 'true' && needs.meta.outputs.platforms != 'android'
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
@@ -297,8 +308,8 @@ jobs:
       # the tag keeps the suffix everywhere else.
       #
       # The build number is seconds since 2020, the same scheme the Android
-      # release and every nightly build use. A pubspec +N would be far below the
-      # nightly builds TestFlight has already seen for this app.
+      # release uses. A pubspec +N would be far below the builds TestFlight has
+      # already seen for this app.
       - name: Build iOS IPA
         id: version
         run: |
@@ -329,7 +340,7 @@ jobs:
       - name: Publish What to Test notes and tagged beta distribution
         env:
           APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
-          EXTERNAL_GROUP: ${{ github.event_name == 'push' && needs.meta.outputs.prerelease == 'true' && 'External Testing' || '' }}
+          EXTERNAL_GROUP: ${{ github.ref_type == 'tag' && needs.meta.outputs.prerelease == 'true' && 'External Testing' || '' }}
         run: |
           python3 .github/scripts/testflight_notes.py \
             --build-number "${{ steps.version.outputs.build_number }}" \
